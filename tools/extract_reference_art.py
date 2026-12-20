@@ -11,6 +11,7 @@ city = Image.open(Path(r"C:\Users\jseoy\Downloads\아웃 오브 싱크_ 탐정�
 room_day = Image.open(Path(r"C:\Users\jseoy\OneDrive\문서\카카오톡 받은 파일\KakaoTalk_20261220_121719104.png")).convert("RGB")
 room_night = Image.open(Path(r"C:\Users\jseoy\OneDrive\문서\카카오톡 받은 파일\KakaoTalk_20261220_122143587.png")).convert("RGB")
 faces = Image.open(Path(r"C:\Users\jseoy\Downloads\두 얼굴, 하나의 인물_ 아웃 오브 싱크.png")).convert("RGB")
+walk_sheet = Image.open(Path(r"C:\Users\jseoy\Downloads\아웃 오브 싱크_ 픽셀 탐정 어드벤처.png")).convert("RGB")
 
 # Keep only scene art from the supplied sheets; omit their montage labels and UI.
 city_crop = city.crop((150, 0, 842, 389))
@@ -62,4 +63,30 @@ gray = ImageOps.grayscale(doyun_sprite)
 echo = ImageOps.colorize(gray, black="#171323", white="#d49bc8").convert("RGBA")
 echo.putalpha(doyun_sprite.getchannel("A"))
 echo.save(ASSETS / "memory-echo.png", optimize=True)
-print("Prepared 10 reference-based art assets in", ASSETS)
+
+# Extract the three alternating step poses from the supplied character walk cycle.
+# Edge-connected gray-purple sheet pixels are removed without touching the character.
+walk_boxes = [(737, 164, 797, 263), (799, 164, 857, 263), (856, 164, 920, 263)]
+for frame_index, bounds in enumerate(walk_boxes):
+    frame = walk_sheet.crop(bounds).convert("RGBA")
+    pixels = frame.load()
+    width, height = frame.size
+    background = pixels[0, 0][:3]
+    queue = deque((x, y) for x, y in [(i, 0) for i in range(width)] + [(i, height - 1) for i in range(width)] + [(0, j) for j in range(height)] + [(width - 1, j) for j in range(height)])
+    seen = bytearray(width * height)
+    while queue:
+        x, y = queue.popleft()
+        pos = y * width + x
+        if seen[pos]:
+            continue
+        seen[pos] = 1
+        r, g, b, a = pixels[x, y]
+        if sum((c - bg) ** 2 for c, bg in zip((r, g, b), background)) > 52 ** 2:
+            continue
+        pixels[x, y] = (r, g, b, 0)
+        if x: queue.append((x - 1, y))
+        if x + 1 < width: queue.append((x + 1, y))
+        if y: queue.append((x, y - 1))
+        if y + 1 < height: queue.append((x, y + 1))
+    frame.save(ASSETS / f"player-walk-{frame_index + 1}.png", optimize=True)
+print("Prepared 13 reference-based art assets in", ASSETS)
