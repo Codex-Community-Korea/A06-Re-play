@@ -32,7 +32,11 @@ function dialogue(){let guard=20;while(s.mode==='dialogue'&&guard-->0)key('KeyE'
 function interact(x,y){at(x,y);key('KeyE');}
 function finishPowerIntro(){
   assert.equal(s.mode,'roomPowerIntro');
-  for(let i=0;i<3;i++){
+  const expected=s.location==='harinRoom'
+    ? ['이 방도 마찬가지군.','어서 조명 복구를 해보자']
+    : ['젠장 아파트에 전기가 나갔다.','조명을 복구해야 단서를 찾을 수 있는데..','최대한 빨리 복구해보자'];
+  assert.deepEqual(Array.from(s.roomPowerIntro.lines),expected);
+  for(let i=0;i<expected.length;i++){
     assert.equal(s.roomPowerIntro.index,i);g.render();
     key('Enter');key('KeyE');
     assert.equal(s.roomPowerIntro.index,i);

@@ -202,25 +202,26 @@
       '조명을 복구해야 단서를 찾을 수 있는데..',
       '최대한 빨리 복구해보자'
     ];
+    const harinPowerLines=['이 방도 마찬가지군.','어서 조명 복구를 해보자'];
     function startRoomPowerIntro() {
-      state.roomPowerIntro={index:0,chars:0,nextAt:performance.now()+160,holdUntil:0};
+      state.roomPowerIntro={lines:state.location==='harinRoom'?harinPowerLines:roomPowerLines,index:0,chars:0,nextAt:performance.now()+160,holdUntil:0};
       keys.clear(); setMode('roomPowerIntro');
     }
     function advanceRoomPowerIntro() {
       const intro=state.roomPowerIntro;
-      if(intro.chars<roomPowerLines[intro.index].length) {
-        intro.chars=roomPowerLines[intro.index].length;
+      if(intro.chars<intro.lines[intro.index].length) {
+        intro.chars=intro.lines[intro.index].length;
         intro.holdUntil=performance.now()+1000;
         return;
       }
       intro.index++;
-      if(intro.index>=roomPowerLines.length) {
+      if(intro.index>=intro.lines.length) {
         state.roomPowerIntro=null; state.transition=null; startRoomLights(); return;
       }
       intro.chars=0;intro.holdUntil=0;intro.nextAt=performance.now()+160;
     }
     function updateRoomPowerIntro(now) {
-      const intro=state.roomPowerIntro, line=roomPowerLines[intro.index];
+      const intro=state.roomPowerIntro, line=intro.lines[intro.index];
       if(intro.chars<line.length) {
         if(now>=intro.nextAt) {
           intro.chars++;
@@ -660,7 +661,7 @@
     }
     function drawRoomPowerIntro() {
       const intro=state.roomPowerIntro;
-      const line=roomPowerLines[intro.index].slice(0,intro.chars);
+      const line=intro.lines[intro.index].slice(0,intro.chars);
       rect(0,0,W,H,'#000000');
       text(line,W/2,H/2,25,'#ffffff','center');
       if(Math.floor(performance.now()/400)%2===0) {
