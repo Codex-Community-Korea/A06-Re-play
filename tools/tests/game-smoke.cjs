@@ -55,7 +55,7 @@ assert.equal(state.puzzle.solved, true);
 state.player.x = 1511;
 update(0, now);
 assert.equal(state.mode, 'combat');
-for (const key of ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft']) press(key);
+for (const key of [...state.combat.pattern]) press(key);
 assert.equal(state.enemyDefeated, true);
 finishDialogue();
 state.player.x = 2251;
