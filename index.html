@@ -99,18 +99,16 @@
       return result;
     }
     function startRoomLights() {
-      const letters=['A','S','W','D'];
+      const letters=['A','S','W','D','A','S','W','D'];
       // The final light marks the actual clue object in each room.
       const object=state.location==='doyunRoom'?{x:355,y:280}:{x:625,y:353};
       const order=shuffle(letters);
-      const slots=shuffle([210,385,560,735,810].filter(x=>Math.abs(x-object.x)>100));
-      const buttons=order.slice(0,-1).map((letter,i)=>({
-        letter,x:slots[i]+Math.round(Math.random()*16-8),
-        y:155+Math.floor(Math.random()*125)
-      }));
+      const grid=[155,245,335].flatMap(y=>[170,330,490,650,810].map(x=>({x,y})));
+      const slots=shuffle(grid.filter(p=>Math.hypot(p.x-object.x,p.y-object.y)>95));
+      const buttons=order.slice(0,-1).map((letter,i)=>({letter,...slots[i]}));
       buttons.push({letter:order.at(-1),...object});
       state.lightChallenge={buttons,order,index:0,
-        deadline:performance.now()+6000,failed:false};
+        duration:12000,deadline:performance.now()+12000,failed:false};
       keys.clear(); setMode('roomChallenge');
     }
     function handleRoomLights(code) {
@@ -124,7 +122,7 @@
       beep(440+c.index*110,.07,'sine');
       c.index++;
       if(c.index===c.order.length) {
-        const last=c.buttons.find(b=>b.letter===letter);
+        const last=c.buttons.at(-1);
         state.roomLights[state.location]={hintX:last.x,hintY:last.y};
         state.lightChallenge=null; setMode('explore');
         toast('불이 켜졌다. 빛이 닿은 곳의 물건을 조사하자.',2800);
@@ -384,9 +382,9 @@
       text('빛나는 버튼의 글자를 제한 시간 안에 누르세요.',W/2,96,15,C.muted,'center');
       const remaining=Math.max(0,c.deadline-performance.now());
       rect(250,114,460,5,'#29283c');
-      rect(250,114,460*remaining/6000,5,c.failed?C.red:C.cyan);
-      c.buttons.forEach(b=>{
-        const pos=c.order.indexOf(b.letter), active=!c.failed&&pos===c.index;
+      rect(250,114,460*remaining/c.duration,5,c.failed?C.red:C.cyan);
+      c.buttons.forEach((b,pos)=>{
+        const active=!c.failed&&pos===c.index;
         const done=pos<c.index;
         if(active) {
           rect(b.x-42,b.y-42,84,84,'#263e49');
@@ -400,7 +398,7 @@
         text('조명 복구 실패',W/2,463,20,C.red,'center');
         text('ENTER 다시 시도  ·  ESC 나가기',W/2,491,14,C.paper,'center');
       } else {
-        text(`${c.index}/4  ·  ${(remaining/1000).toFixed(1)}초`,W/2,466,16,C.cyan,'center');
+        text(`${c.index}/${c.buttons.length}  ·  ${(remaining/1000).toFixed(1)}초`,W/2,466,16,C.cyan,'center');
         text('ESC 방 나가기',W/2,494,12,C.muted,'center');
       }
     }
