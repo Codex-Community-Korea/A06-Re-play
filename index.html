@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OUT OF SYNC - Re:play</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #080b13; }
+    body { display: grid; place-items: center; padding: 18px; color: #edf3ff; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+    .shell { width: min(1180px, 100%); }
+    .topline { display: flex; justify-content: space-between; align-items: end; margin: 0 0 10px; }
+    .brand { color: #8df1d2; font-size: 14px; font-weight: 800; letter-spacing: .17em; }
+    .sub { color: #7e8bab; font-size: 12px; letter-spacing: .04em; }
+    .frame { position: relative; overflow: hidden; border: 2px solid #394967; background: #101829; box-shadow: 0 0 0 5px #131b2c, 0 18px 60px rgba(0,0,0,.55); }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; background: #101829; }
+    .tip { margin-top: 11px; color: #8c98b9; font-size: 12px; text-align: center; }
+    kbd { padding: 2px 6px; border: 1px solid #566486; border-bottom-width: 2px; border-radius: 4px; background: #1a2339; color: #eef3ff; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <div class="topline"><div class="brand">RE:PLAY // OUT OF SYNC</div><div class="sub">2D PIXEL MYSTERY / FIELD PROTOTYPE 0.2</div></div>
+    <div class="frame"><canvas id="game" width="960" height="540" aria-label="OUT OF SYNC playable game"></canvas></div>
+    <div class="tip"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>E</kbd> 조사/대화 · 전투 중 플레이어 머리 위 방향키에 맞춰 입력</div>
+  </main>
+  <script>
+  (() => {
+    'use strict';
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const W = canvas.width, H = canvas.height, WORLD_W = 2600;
+    const keys = new Set();
+    const arrows = ['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'];
+    const glyph = { ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'↓', ArrowRight:'→' };
+    const C = { ink:'#080b13', panel:'#131e35', panel2:'#293a5d', cyan:'#8df1d2', pink:'#f284a7', gold:'#f4c978', text:'#edf3ff', muted:'#8997b8', floor:'#27334e', blue:'#73a3ff', red:'#ff668c', steel:'#7180a2' };
+    const state = {
+      mode:'title', time:0, last:0, camera:0,
+      player:{x:160,y:382,hp:5,maxHp:5,facing:1}, clues:new Set(),
+      enemyDefeated:false, bossDefeated:false, dialogue:null, dialogueIndex:0,
+      toast:'', toastUntil:0, puzzle:{input:'',solved:false,answer:'2210'},
+      combat:{pattern:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],index:0,enemyHp:5,enemyMax:5,nextAt:0,flash:''},
+      boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:660,hit:0,miss:0,flash:''},
+      fx:{hitAt:0,missAt:0,pulse:0,shake:0}, audio:null
+    };
+
+    function resetGame() {
+      state.mode='explore'; state.time=0; state.last=performance.now(); state.camera=0;
+      state.player={x:160,y:382,hp:5,maxHp:5,facing:1}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
+      state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
+      state.puzzle={input:'',solved:false,answer:'2210'};
+      state.combat={pattern:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],index:0,enemyHp:5,enemyMax:5,nextAt:performance.now()+1300,flash:''};
+      state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1200,beatMs:660,hit:0,miss:0,flash:''};
+      state.fx={hitAt:0,missAt:0,pulse:0,shake:0}; ensureAudio(); beep(220, .05, 'sine');
+    }
+    function setMode(mode) { state.mode=mode; state.last=performance.now(); }
+    function toast(message, ms=1800) { state.toast=message; state.toastUntil=performance.now()+ms; }
+    function say(title, lines, onDone) { state.dialogue={title,lines,onDone}; state.dialogueIndex=0; setMode('dialogue'); }
+    function advanceDialogue() { if (!state.dialogue) return; state.dialogueIndex++; if (state.dialogueIndex>=state.dialogue.lines.length) { const done=state.dialogue.onDone; state.dialogue=null; setMode('explore'); if(done) done(); } }
+    function addClue(id,label) { if (!state.clues.has(id)) { state.clues.add(id); toast('단서 확보: '+label,2500); beep(520,.08,'triangle'); } else toast('이미 확인한 기록이다.',1100); }
+    function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
+    function beep(freq,duration,type='sine') { if(!state.audio) return; const o=state.audio.createOscillator(), g=state.audio.createGain(); o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(.035,state.audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,state.audio.currentTime+duration); o.connect(g); g.connect(state.audio.destination); o.start(); o.stop(state.audio.currentTime+duration); }
+
+    function nearestObject() {
+      const p=state.player.x;
+      const objects=[
+        {id:'desk',x:390,label:'낡은 책상',action:()=>{ addClue('clock','멈춘 시계 22:10'); say('책상 위의 기록',['시계는 22시 10분에 멈춰 있다.','현장 보고서에는 사건 시간이 22시 10분으로 적혀 있다.','그런데 두 사람의 기억은 같은 순간을 다르게 말한다.']); }},
+        {id:'a',x:720,label:'증인 A',action:()=>{ addClue('east','증인 A의 진술'); say('증인 A / 이안',['"큰 소리는 동쪽 골목에서 들렸어요."','"시계가 멈춘 뒤, 파란 불빛이 창문을 스쳤죠."']); }},
+        {id:'b',x:1030,label:'증인 B',action:()=>{ addClue('west','증인 B의 진술'); say('증인 B / 노아',['"소리는 서쪽에서 났어요. 동쪽은 조용했어요."','"파란 불빛은 사건보다 먼저 지나갔습니다."']); }},
+        {id:'radio',x:1280,label:'부서진 라디오',action:()=>{ addClue('signal','라디오의 숫자'); say('부서진 라디오',['노이즈 사이로 숫자가 반복된다.','2 - 2 - 1 - 0','잠긴 기록실의 번호와 같은 패턴일지도 모른다.']); }},
+        {id:'door',x:1940,label:'기록실 문',action:()=>{ if(state.clues.size<4) say('잠긴 기록실',['문에는 네 자리 숫자와 함께 희미한 메모가 남아 있다.','"기억이 겹치는 순간을 찾아라."','시계, 두 진술, 라디오 기록을 모두 확인해야 한다.']); else setMode('puzzle'); }}
+      ];
+      let best=null, dist=Infinity; for(const o of objects){const d=Math.abs(p-o.x);if(d<dist&&d<88){best=o;dist=d;}} return best;
+    }
+    function takeDamage(){ state.player.hp--; state.fx.missAt=performance.now(); state.fx.shake=.65; beep(110,.08,'sawtooth'); if(state.player.hp<=0) setMode('gameover'); }
+    function handleCombatKey(k){
+      if(!arrows.includes(k)) return; const c=state.combat, expected=c.pattern[c.index];
+      if(k===expected){c.enemyHp--;c.index++;c.flash='HIT';state.fx.hitAt=performance.now();state.fx.pulse=1;c.nextAt=performance.now()+850;beep(620,.07,'square');if(c.enemyHp<=0){state.enemyDefeated=true;say('전투 종료',['기억의 잔상은 깨진 라디오 소리처럼 흩어졌다.','주머니 속에 보스의 박자와 같은 금속 조각이 남았다.'],()=>{toast('기록실로 향하자. 오른쪽 끝의 문이다.',2400);});}}
+      else {c.flash='MISS';takeDamage();c.nextAt=performance.now()+650;}
+    }
+    function handleBossKey(k){
+      if(!arrows.includes(k)) return; const b=state.boss, now=performance.now(), expected=b.notes[b.index];
+      if(k===expected&&Math.abs(now-b.nextBeat)<390){b.hit++;b.index++;b.flash='SYNC';state.fx.hitAt=performance.now();state.fx.pulse=1;b.nextBeat+=b.beatMs;beep(720+b.hit*16,.07,'square');if(b.index>=b.notes.length){state.bossDefeated=true;setMode('ending');beep(880,.25,'sine');}}
+      else {b.miss++;b.flash='OFF BEAT';takeDamage();b.nextBeat=Math.max(now+340,b.nextBeat+b.beatMs);}
+    }
+    function handlePuzzleKey(k){
+      if(/^Digit[0-9]$/.test(k)){const digit=k.slice(-1);state.puzzle.input+=digit;if(!state.puzzle.answer.startsWith(state.puzzle.input)){state.puzzle.input='';toast('기록이 맞지 않는다. 다시 맞춰보자.',1200);beep(120,.08,'sawtooth');}else if(state.puzzle.input===state.puzzle.answer){state.puzzle.solved=true;toast('잠금 해제. 기록실 안쪽에서 이상한 박자가 들린다.',2500);beep(660,.1,'triangle');setMode('explore');}}
+      if(k==='Escape') setMode('explore');
+    }
+    window.addEventListener('keydown',e=>{
+      const k=e.code; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k)) e.preventDefault();
+      if(k==='Enter'||k==='Space'){if(state.mode==='title'||state.mode==='ending'||state.mode==='gameover')resetGame();else if(state.mode==='dialogue')advanceDialogue();return;}
+      if(state.mode==='explore'){if(k==='KeyE'){const o=nearestObject();if(o)o.action();else toast('조사할 만한 것이 보이지 않는다.',1000);} }
+      else if(state.mode==='dialogue'&&k==='KeyE')advanceDialogue(); else if(state.mode==='puzzle')handlePuzzleKey(k); else if(state.mode==='combat')handleCombatKey(k); else if(state.mode==='boss')handleBossKey(k);
+      keys.add(k);
+    });
+    window.addEventListener('keyup',e=>keys.delete(e.code));
+    canvas.addEventListener('click',()=>{if(state.mode==='title'||state.mode==='ending'||state.mode==='gameover')resetGame();else if(state.mode==='dialogue')advanceDialogue();});
+
+    function update(dt,now){
+      state.time+=dt; state.fx.shake=Math.max(0,state.fx.shake-dt*2.4); state.fx.pulse=Math.max(0,state.fx.pulse-dt*2.6);
+      if(state.mode==='explore'){const speed=190*dt;if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}state.player.x=Math.max(80,Math.min(WORLD_W-90,state.player.x));if(!state.enemyDefeated&&state.player.x>1510){state.player.x=1510;setMode('combat');state.combat.nextAt=now+900;}if(state.enemyDefeated&&state.puzzle.solved&&state.player.x>2250&&!state.bossDefeated){setMode('boss');state.boss.nextBeat=now+1200;}}
+      if(state.mode==='combat'&&now>state.combat.nextAt&&state.combat.enemyHp>0){state.combat.flash='';takeDamage();state.combat.index=(state.combat.index+1)%state.combat.pattern.length;state.combat.nextAt=now+950;}
+      if(state.mode==='boss'&&now>state.boss.nextBeat+390&&state.boss.index<state.boss.notes.length){state.boss.flash='MISS';state.boss.miss++;takeDamage();state.boss.index++;state.boss.nextBeat+=state.boss.beatMs;if(state.boss.index>=state.boss.notes.length)setMode('gameover');}
+      if(state.mode==='explore')state.camera=Math.max(0,Math.min(WORLD_W-W,state.player.x-310));
+    }
+
+    function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+    function text(t,x,y,size=16,color=C.text,align='left'){ctx.fillStyle=color;ctx.font=`${size}px "Malgun Gothic", sans-serif`;ctx.textAlign=align;ctx.textBaseline='alphabetic';ctx.fillText(t,Math.round(x),Math.round(y));}
+    function panel(x,y,w,h,c=C.panel,stroke=C.panel2){rect(x,y,w,h,c);ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,w-2,h-2);}
+    function wrap(t,x,y,maxWidth,lineH,size=16,color=C.text){ctx.font=`${size}px "Malgun Gothic", sans-serif`;ctx.fillStyle=color;let line='',yy=y;for(const ch of t){const test=line+ch;if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,yy);line=ch;yy+=lineH;}else line=test;}if(line)ctx.fillText(line,x,yy);return yy;}
+    function drawPixelCharacter(x,y,flip=1,ghost=false){
+      const bob=Math.round(Math.sin(state.time*6+x*.015)*1.4), coat=ghost?'#606b91':'#415b92', light=ghost?'#9ca9c9':'#6e9dff', skin=ghost?'#a4afcf':'#d8b28b';
+      ctx.save();ctx.globalAlpha=.35;rect(x-24,y+70,48,6,'#040710');ctx.globalAlpha=1;ctx.translate(x,y+bob);ctx.scale(flip,1);
+      rect(-19,-6,38,61,'#080d1a');rect(-15,-3,30,55,coat);rect(-11,4,22,31,light);rect(-16,4,5,40,'#2b3f6c');
+      rect(-14,-27,28,24,'#080d1a');rect(-11,-24,22,21,skin);rect(-16,-30,32,7,'#080d1a');rect(-10,-34,24,6,ghost?'#7180a2':'#263658');rect(-4,-28,4,4,ghost?C.cyan:'#0b0e16');rect(6,-28,4,4,ghost?C.cyan:'#0b0e16');
+      rect(-15,21,30,7,ghost?'#b9c4df':C.pink);rect(-19,5,6,30,skin);rect(13,5,6,30,skin);rect(-22,30,8,6,'#080d1a');rect(14,30,8,6,'#080d1a');
+      rect(-16,52,12,19,'#080d1a');rect(4,52,12,19,'#080d1a');rect(-13,53,8,17,ghost?'#606a8a':'#293451');rect(5,53,8,17,ghost?'#606a8a':'#293451');rect(-20,70,14,6,ghost?'#7681a4':'#141a29');rect(6,70,14,6,ghost?'#7681a4':'#141a29');ctx.restore();
+    }
+    function drawPixelEnemy(x,y){const pulse=1+Math.sin(state.time*5)*.04;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.25;rect(-35,69,70,7,C.pink);ctx.globalAlpha=1;rect(-28,-6,56,66,'#12172b');rect(-23,-1,46,55,'#5d658a');rect(-17,7,34,29,'#a1a8c9');rect(-11,13,7,7,C.pink);rect(6,13,7,7,C.cyan);rect(-31,10,8,34,C.pink);rect(23,10,8,34,C.cyan);rect(-17,44,34,7,'#8a6591');rect(-25,54,17,18,'#363d60');rect(8,54,17,18,'#363d60');ctx.restore();}
+    function drawBossEntity(x,y){const pulse=1+Math.sin(state.time*3)*.06;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.16;rect(-74,-22,148,118,C.cyan);ctx.globalAlpha=1;rect(-48,0,96,82,'#0b1225');rect(-38,8,76,62,'#35456b');rect(-28,-17,56,28,'#596e9a');rect(-23,20,15,13,C.pink);rect(8,20,15,13,C.cyan);rect(-38,43,76,8,'#9a79b5');rect(-64,14,22,11,C.pink);rect(42,14,22,11,C.cyan);rect(-41,74,25,13,'#263555');rect(16,74,25,13,'#263555');ctx.restore();}
+
+    function drawBackground(cam){
+      const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#0d1425');sky.addColorStop(.6,'#18243b');sky.addColorStop(1,'#0a101d');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+      for(let i=0;i<17;i++){const x=((i*173-cam*.13)%1100+1100)%1100-70,h=100+(i%4)*28;rect(x,154-h/3,120,h,'#19243a');rect(x+12,170-h/3,28,9,'#2e3d5f');rect(x+54,170-h/3,28,9,'#2e3d5f');}
+      rect(0,300,W,115,'#1b263c');for(let i=0;i<18;i++){const x=i*76-(cam*.28%76);rect(x,325,43,7,'#2d3b5b');rect(x+8,345,8,36,'#222e4b');}
+      rect(0,415,W,125,C.floor);for(let x=0;x<W;x+=48){rect(x,448+(x%3)*3,28,3,'#303a54');rect(x+34,426,2,82,'#1b2337');}
+      ctx.globalAlpha=.24;for(let i=0;i<14;i++){const x=(i*97+state.time*12-cam*.08)%W,y=115+(i*41)%260;rect(x,y,2,22,'#9bc5de');rect(x+3,y+10,1,30,C.blue);}ctx.globalAlpha=1;
+    }
+    function drawWorld(){
+      const cam=state.camera;ctx.save();ctx.translate(-cam,0);drawBackground(cam);
+      rect(0,76,2380,224,'#202b43');rect(0,76,2380,5,'#445171');
+      for(let x=40;x<2380;x+=180){rect(x,110,128,126,'#26334f');rect(x+16,126,42,34,'#172137');rect(x+72,126,42,34,'#172137');rect(x+16,178,42,34,'#172137');rect(x+72,178,42,34,'#172137');}
+      for(let x=140;x<2380;x+=280){rect(x,78,4,24,'#53627f');rect(x-15,101,34,7,'#0b1221');ctx.globalAlpha=.12;rect(x-42,108,84,42,C.gold);ctx.globalAlpha=1;rect(x-7,104,14,9,C.gold);}
+      rect(80,92,410,5,'#5a6684');rect(80,98,180,3,'#2e3b5b');rect(1360,92,360,5,'#5a6684');rect(1660,98,230,3,'#2e3b5b');
+      rect(118,124,134,56,'#34425f');rect(130,136,108,4,C.cyan);text('RE:PLAY',184,161,17,C.text,'center');text('PRIVATE EYES',184,175,8,C.gold,'center');
+      rect(1210,118,162,70,'#2b3753');rect(1224,131,50,42,'#18233c');rect(1290,131,68,42,'#18233c');rect(1236,143,24,4,C.pink);rect(1304,143,38,4,C.cyan);text('CASE 01',1288,202,10,C.muted,'center');
+      for(let x=90;x<2350;x+=96){rect(x,411,48,4,'#36415b');rect(x+48,416,48,3,'#1c263d');}rect(80,270,210,8,'#0f1524');rect(870,270,190,8,'#0f1524');rect(1610,270,280,8,'#0f1524');
+      // desk and evidence props
+      rect(350,340,95,58,'#654b4f');rect(338,396,12,40,'#3a2b3a');rect(426,396,12,40,'#3a2b3a');rect(368,323,54,18,'#8d6d63');rect(389,306,18,18,C.gold);rect(375,354,18,5,C.cyan);rect(404,354,24,5,C.pink);
+      drawPixelCharacter(720,345,1,false);drawPixelCharacter(1030,345,-1,true);rect(698,314,47,5,'#9b78b8');rect(1007,314,47,5,C.cyan);
+      rect(1255,338,53,43,'#515b72');rect(1262,346,39,14,'#101726');rect(1268,366,7,7,C.pink);rect(1280,366,7,7,C.cyan);rect(1292,366,7,7,C.gold);
+      if(!state.enemyDefeated){rect(1460,254,105,12,'#303b5a');drawPixelEnemy(1580,330);}else{rect(1545,403,74,7,'#57637e');}
+      rect(1870,156,180,260,'#152035');rect(1900,180,120,236,'#394863');rect(1922,206,75,90,'#182238');rect(1912,318,96,12,C.gold);rect(1942,344,9,18,C.gold);rect(2058,214,58,140,'#202c48');rect(2070,232,34,10,C.pink);rect(2070,255,34,10,C.cyan);
+      if(state.puzzle.solved){rect(2148,118,218,296,'#0d1321');for(let i=0;i<5;i++)rect(2170+i*36,168,18,205,i%2?C.cyan:'#31425d');}
+      if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(2250,305);drawPixelCharacter(state.player.x,state.player.y,state.player.facing,false);ctx.restore();drawWorldLabels(cam);drawHUD();
+    }
+    function drawWorldLabels(cam){const labels=[['사무소',160,105],['책상 / 22:10',345,290],['증인 A',690,290],['증인 B',995,290],['라디오',1248,290],['기록실',1910,138]];for(const [s,x,y] of labels)text(s,x-cam,y,12,C.muted);const near=state.mode==='explore'&&nearestObject();if(near){panel(near.x-cam-65,248,130,28,'#111a2c','#4d5e80');text('E  '+near.label,near.x-cam,267,12,C.gold,'center');}}
+    function drawHUD(){
+      panel(18,16,304,67,'rgba(11,16,29,.94)','#405477');rect(30,28,5,31,C.cyan);text('CASE 01 / THE STOPPED CLOCK',46,38,12,C.cyan);text(`단서 ${state.clues.size}/4`,46,61,13,C.text);for(let i=0;i<4;i++)rect(112+i*15,53,10,10,i<state.clues.size?C.gold:'#343d55');text('HP',190,61,11,C.muted);for(let i=0;i<state.player.maxHp;i++)rect(218+i*17,53,12,9,i<state.player.hp?C.pink:'#3a4054');panel(748,16,194,38,'rgba(11,16,29,.82)','#2e3b5b');text(state.mode==='boss'?'RECORD ROOM / SYNC':'NIGHT SHIFT / 22:10',845,40,11,state.mode==='boss'?C.cyan:C.muted,'center');if(state.toast&&performance.now()<state.toastUntil){panel(250,478,460,36,'#111a2c','#4d5e80');text(state.toast,480,501,13,C.text,'center');}
+    }
+    function drawTitle(){rect(0,0,W,H,'#0d1425');for(let i=0;i<12;i++){const x=(i*91+40)%W,y=100+(i%4)*88;rect(x,y,42,6,'#1d2e4d');rect(x+8,y+16,26,6,'#1d2e4d');}rect(68,68,824,404,'#121c30');ctx.strokeStyle='#3d4e72';ctx.lineWidth=2;ctx.strokeRect(69,69,822,402);text('OUT OF',480,170,58,C.text,'center');text('SYNC',480,232,74,C.cyan,'center');text('두 기억이 어긋난 밤',480,268,16,C.gold,'center');rect(237,305,486,2,'#3d4e72');text('낡은 사무소에서 시작된 5분짜리 미제 사건',480,345,16,C.text,'center');text('ENTER / CLICK TO START',480,400,14,C.pink,'center');text('방향키 이동 · E 조사 · 머리 위 방향키에 맞춰 전투',480,434,13,C.muted,'center');}
+    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(5,8,15,.42)');panel(84,330,792,150,'#151e33','#586789');rect(104,348,178,30,C.cyan);text(state.dialogue.title,193,369,14,C.ink,'center');const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,110,410,690,25,20,C.text);text(`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,840,458,12,C.gold,'right');}
+    function drawPuzzle(){drawWorld();rect(0,0,W,H,'rgba(5,8,15,.48)');panel(218,112,524,310,'#121c30','#6f7fa5');text('기록실 잠금 장치',480,158,24,C.text,'center');text('라디오에서 들은 숫자를 입력하자',480,187,14,C.muted,'center');text(state.puzzle.input.padEnd(4,'_').split('').join('  '),480,264,48,C.gold,'center');text('힌트: 멈춘 시계 / 라디오 기록',480,316,14,C.cyan,'center');text('숫자키 2 2 1 0   ·   ESC 닫기',480,370,14,C.text,'center');}
+    function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
+    function drawBeatPrompt(label,sequence,accent,progress){const px=Math.max(112,Math.min(W-112,state.player.x-state.camera));const py=state.player.y-126,width=sequence.length*42+28;panel(px-width/2,py-34,width,72,'rgba(9,14,27,.96)',accent);rect(px-width/2+10,py-25,3,53,accent);text(label,px,py-12,10,accent,'center');sequence.forEach((n,i)=>drawArrowChip(px+(i-(sequence.length-1)/2)*42,py+14,glyph[n],i===0,accent));rect(px-1,py+39,2,18,accent);rect(px-5,py+56,10,3,accent);if(progress)text(progress,px+width/2-10,py-12,10,C.muted,'right');if(state.fx.hitAt&&performance.now()-state.fx.hitAt<520){const a=1-(performance.now()-state.fx.hitAt)/520;ctx.globalAlpha=a;text(label==='SYNC'?'+ SYNC':'+1',px+58,py-52,17,C.cyan,'center');ctx.globalAlpha=1;}if(state.fx.missAt&&performance.now()-state.fx.missAt<520){const a=1-(performance.now()-state.fx.missAt)/520;ctx.globalAlpha=a;text('OFF BEAT',px+58,py-52,14,C.pink,'center');ctx.globalAlpha=1;}}
+    function drawEnemyBar(x,y,hp,maxHp,name,accent){const xx=Math.max(72,Math.min(W-72,x));panel(xx-65,y-22,130,34,'rgba(9,14,27,.92)',accent);text(name,xx,y-7,10,accent,'center');rect(xx-48,y+1,96,6,'#2b334c');rect(xx-48,y+1,96*(hp/maxHp),6,accent);}
+    function drawCombat(){drawWorld();const c=state.combat;drawEnemyBar(1580-state.camera,316,c.enemyHp,c.enemyMax,'MEMORY ECHO',C.pink);drawBeatPrompt('COUNTER',c.pattern.slice(c.index,c.index+3),C.pink,`${c.enemyHp}/${c.enemyMax}`);panel(24,96,176,42,'rgba(11,16,29,.86)','#7d4668');text('FIELD ENCOUNTER',36,114,11,C.pink);text('머리 위 노트에 맞춰 반격',36,130,10,C.muted);if(c.flash)text(c.flash,1580-state.camera,286,13,c.flash==='HIT'?C.cyan:C.pink,'center');}
+    function drawBoss(){drawWorld();const b=state.boss;drawEnemyBar(2250-state.camera,268,Math.max(0,b.notes.length-b.index),b.notes.length,'THE DESYNC',C.cyan);drawBeatPrompt('SYNC',b.notes.slice(b.index,b.index+4),C.cyan,`${b.hit}/10`);panel(24,96,210,42,'rgba(11,16,29,.86)','#3e7390');text('BOSS RHYTHM FIELD',36,114,11,C.cyan);text('첫 방향키가 박자에 맞는 노트',36,130,10,C.muted,'left');text(`SYNC ${b.hit}/10`,W-24,104,12,C.cyan,'right');text(`MISS ${b.miss}`,W-24,124,11,C.pink,'right');if(b.flash)text(b.flash,2250-state.camera,244,13,b.flash==='SYNC'?C.cyan:C.pink,'center');}
+    function drawEnd(title,subtitle,color){rect(0,0,W,H,'#0b1222');rect(74,70,812,398,'#14203a');ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(75,71,810,396);text(title,480,190,48,color,'center');wrap(subtitle,250,260,460,28,17,C.text);text('ENTER / CLICK TO REPLAY',480,408,14,C.gold,'center');}
+    function drawScreenFX(){ctx.save();ctx.globalAlpha=.045;for(let y=0;y<H;y+=4)rect(0,y,W,1,'#d4e4ff');ctx.globalAlpha=.15;const v=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,560);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);ctx.restore();}
+    function render(){ctx.clearRect(0,0,W,H);if(state.mode==='title')drawTitle();else if(state.mode==='explore')drawWorld();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='puzzle')drawPuzzle();else if(state.mode==='combat')drawCombat();else if(state.mode==='boss')drawBoss();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();}
+    function loop(now){const dt=Math.min(.033,(now-state.last)/1000||0);state.last=now;update(dt,now);render();requestAnimationFrame(loop);}
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
