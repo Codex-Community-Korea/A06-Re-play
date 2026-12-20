@@ -1,75 +1,74 @@
-// Twenty-second instrumental boss track. This renders audio only.
+// Cinematic suspense cue, 20 seconds. Audio only.
 const fs=require('node:fs');
 const path=require('node:path');
 const rate=44100, duration=20, count=rate*duration, tau=2*Math.PI;
 const L=new Float32Array(count), R=new Float32Array(count);
-let seed=2048;
+let seed=781;
 function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1;}
 function mix(i,v,pan=0){
   if(i<0||i>=count)return;
   L[i]+=v*Math.sqrt((1-pan)/2);R[i]+=v*Math.sqrt((1+pan)/2);
 }
-const hz=n=>440*2**((n-69)/12);
-function voice(t,len,n,amp,pan,kind){
-  const off=Math.round(t*rate), f=hz(n);
+function drone(start,len,root,level){
+  const off=Math.round(start*rate);
   for(let j=0;j<len*rate;j++){
-    const s=j/rate,p=tau*f*s;
-    let v,e;
-    if(kind==='pad'){
-      e=Math.min(1,s/.08,(len-s)/.12);
-      v=(Math.sin(p)+.35*Math.sin(p*1.004)+.3*Math.sin(2*p)+.17*Math.sin(3*p))/1.82;
-    }else if(kind==='bass'){
-      e=Math.min(1,s/.003,(len-s)/.025)*Math.exp(-s*5);
-      v=Math.tanh(1.7*(Math.sin(p)+.48*Math.sin(2*p)+.24*Math.sin(3*p)+.12*Math.sin(4*p)));
-    }else{
-      e=Math.min(1,s/.003,(len-s)/.025)*Math.exp(-s*7);
-      v=(Math.sin(p)+.55*Math.sin(2*p)+.28*Math.sin(3*p)+.16*Math.sin(5*p))/1.8;
-    }
-    const a=v*e*amp;
-    mix(off+j,a,pan);
-    if(kind==='lead')mix(off+j+Math.round(rate*.0893),a*.12,-pan);
+    const t=j/rate, f=root, p=tau*f*t;
+    const env=Math.min(1,t/.65,(len-t)/.7);
+    const swell=.75+.25*Math.sin(t*1.7);
+    const v=(Math.sin(p)+.42*Math.sin(p*1.013)+.28*Math.sin(p*1.0595)
+      +.18*Math.sin(p*2.01)+.13*Math.sin(p*3.02))*env*swell*level;
+    mix(off+j,v,-.25);mix(off+j,v*.38,.65);
   }
 }
-function hit(t,kind,amp,pan=0){
-  const off=Math.round(t*rate), len=kind==='kick'?.27:kind==='snare'?.16:.055;
+function impact(at,weight){
+  const off=Math.round(at*rate);
+  let low=0;
+  for(let j=0;j<rate*.65;j++){
+    const t=j/rate,n=noise();low+=.065*(n-low);
+    const p=tau*(43*t+1.1*(1-Math.exp(-t/.04)));
+    const env=Math.min(1,t/.002);
+    const v=(Math.sin(p)*Math.exp(-t*10)*.32
+      +low*Math.exp(-t*15)*.34+(n-low)*Math.exp(-t*100)*.065)*env*weight;
+    mix(off+j,v,0);
+  }
+}
+function tick(at,pan,weight){
+  const off=Math.round(at*rate);
+  for(let j=0;j<rate*.055;j++){
+    const t=j/rate;
+    const v=(Math.sin(tau*410*t)+.3*Math.sin(tau*619*t))
+      *Math.exp(-t*105)*Math.min(1,t/.001)*.032*weight;
+    mix(off+j,v,pan);
+  }
+}
+function swell(start,len,amount){
+  const off=Math.round(start*rate);
   let low=0;
   for(let j=0;j<len*rate;j++){
-    const s=j/rate,n=noise();low+=.18*(n-low);
-    const v=kind==='kick'
-      ? Math.sin(tau*(47*s+2.1*(1-Math.exp(-s/.03))))*Math.exp(-s*18)
-      : kind==='snare'
-        ? (n*.7+Math.sin(tau*185*s)*.3)*Math.exp(-s*27)
-        : (n-low)*Math.exp(-s*65);
-    mix(off+j,v*amp*Math.min(1,s/.002),pan);
+    const t=j/rate,u=t/len,n=noise();low+=.07*(n-low);
+    const env=u*u*Math.min(1,(len-t)/.07);
+    mix(off+j,(n-low)*env*amount,-.5);
+    mix(off+j,low*env*amount*1.6,.5);
   }
 }
-// 168 BPM, four beats per bar, fourteen bars = 20 seconds.
-const chords=[[50,57,60,64],[46,53,57,62],[43,50,53,57],[45,52,56,60]];
-const riffs=[
-  [50,50,57,53,50,51,57,56], [46,46,53,50,46,48,53,52],
-  [43,43,50,46,43,45,50,49], [45,45,52,48,45,46,52,49]
-];
-const beat=60/168, barLength=beat*4;
-for(let bar=0;bar<14;bar++){
-  const t=bar*barLength,c=chords[bar%4],r=riffs[bar%4];
-  [c[0],c[0]+7,c[0]+12].forEach((n,k)=>voice(t,barLength+.04,n,.025,[-.5,0,.5][k],'pad'));
-  for(let k=0;k<16;k++){
-    const at=t+k*beat/4;
-    if(k%2===0 || bar>=7)
-      voice(at,.16,r[Math.floor(k/2)]-12,.095,k%4===1?-.18:.08,'bass');
-    hit(at,'hat',k%2?.018:.035,.45);
-    if([0,6,8,14].includes(k))hit(at,'kick',.21);
-    if(k===4||k===12)hit(at,'snare',.16);
-    if(k%4===0)voice(at,.2,36,.07,0,'bass');
-    if(k%2===0 && bar>=1)
-      voice(at,.18,r[k/2]+12,.055,k%4===0?-.55:.55,'lead');
-    if(k%4===3 && bar>=5)hit(at,'snare',.035);
-    if(bar===13 && k>=12)hit(at,'snare',.075);
-  }
+drone(0,6.8,55,.065);
+drone(5.7,7.5,51.91,.077);
+drone(12.1,7.9,55,.09);
+drone(0,20,82.41,.022);
+drone(0,20,87.31,.019);
+// Uneven low impacts, with shorter gaps as danger approaches.
+for(const t of [0.04,1.9,3.4,4.15,5.65,6.5,7.8,8.3,9.7,10.55,
+  11.3,12.05,12.6,13.35,14.1,14.55,15.3,15.8,16.4,16.85,17.35,17.85,18.3,18.65,19.1,19.6])
+  impact(t,.65+t/32);
+for(let i=0;i<64;i++){
+  const t=i*.31;
+  tick(t,i%2?-.6:.6,.35+t/19);
 }
+for(let i=0;i<26;i++)tick(12+i*.29+.145,i%2?.4:-.4,.7);
+swell(3.8,2,.055);swell(9.7,2.4,.075);swell(15.1,4.5,.10);
 let peak=0;
 for(let i=0;i<count;i++){
-  const t=i/rate,fade=Math.min(1,t/.008,(duration-t)/.22);
+  const t=i/rate,fade=Math.max(0,Math.min(1,t/.012,(duration-t)/.12));
   L[i]*=fade;R[i]*=fade;peak=Math.max(peak,Math.abs(L[i]),Math.abs(R[i]));
 }
 const out=Buffer.alloc(44+count*4);
@@ -78,10 +77,8 @@ out.writeUInt32LE(16,16);out.writeUInt16LE(1,20);out.writeUInt16LE(2,22);
 out.writeUInt32LE(rate,24);out.writeUInt32LE(rate*4,28);out.writeUInt16LE(4,32);
 out.writeUInt16LE(16,34);out.write('data',36);out.writeUInt32LE(count*4,40);
 for(let i=0;i<count;i++){
-  out.writeInt16LE(Math.round(L[i]/peak*.88*32767),44+i*4);
-  out.writeInt16LE(Math.round(R[i]/peak*.88*32767),46+i*4);
+  out.writeInt16LE(Math.round(L[i]/peak*.86*32767),44+i*4);
+  out.writeInt16LE(Math.round(R[i]/peak*.86*32767),46+i*4);
 }
-const dir=path.join(__dirname,'../assets/audio');
-fs.mkdirSync(dir,{recursive:true});
-fs.writeFileSync(path.join(dir,'boss-20s.wav'),out);
-process.stdout.write('Rendered boss-20s.wav\n');
+fs.writeFileSync(path.join(__dirname,'../assets/audio/boss-20s.wav'),out);
+console.log('Rendered 20-second suspense cue');
