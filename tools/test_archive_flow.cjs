@@ -41,6 +41,9 @@ function solveLights(){
   g.render();
   const order=Array.from(s.lightChallenge.order);
   for(const letter of order)key('Key'+letter);
+  assert.equal(s.mode,'dialogue');
+  assert.equal(s.dialogue.lines[0],'! 불이 들어온 것 같다.');
+  dialogue();
   assert.equal(s.mode,'explore');
 }
 g.resetGame();g.setMode('explore');

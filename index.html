@@ -197,9 +197,11 @@
       if(c.index===c.order.length) {
         const last=c.buttons.at(-1);
         state.roomLights[state.location]={hintX:last.x,hintY:last.y};
-        state.lightChallenge=null; setMode('explore');
-        toast('불이 켜졌다. 빛이 닿은 곳의 물건을 조사하자.',2800);
+        state.lightChallenge=null;
         beep(880,.16,'sine');
+        say('탐정',['! 불이 들어온 것 같다.'],()=>{
+          toast('빛이 닿은 곳의 물건을 조사하자.',2800);
+        },art.detectiveSprite);
       }
     }
     function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
