@@ -7,14 +7,14 @@
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; min-height: 100%; background: #080b13; }
+    html, body { margin: 0; min-height: 100%; background: #100d19; }
     body { display: grid; place-items: center; padding: 18px; color: #edf3ff; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
     .shell { width: min(1180px, 100%); }
     .topline { display: flex; justify-content: space-between; align-items: end; margin: 0 0 10px; }
     .brand { color: #8df1d2; font-size: 14px; font-weight: 800; letter-spacing: .17em; }
     .sub { color: #7e8bab; font-size: 12px; letter-spacing: .04em; }
-    .frame { position: relative; overflow: hidden; border: 2px solid #394967; background: #101829; box-shadow: 0 0 0 5px #131b2c, 0 18px 60px rgba(0,0,0,.55); }
-    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; background: #101829; }
+    .frame { position: relative; overflow: hidden; border: 2px solid #716486; background: #191522; box-shadow: 0 0 0 5px #211b2b, 0 18px 60px rgba(0,0,0,.55); }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; background: #191522; }
     .tip { margin-top: 11px; color: #8c98b9; font-size: 12px; text-align: center; }
     kbd { padding: 2px 6px; border: 1px solid #566486; border-bottom-width: 2px; border-radius: 4px; background: #1a2339; color: #eef3ff; }
   </style>
@@ -35,7 +35,7 @@
     const keys = new Set();
     const arrows = ['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'];
     const glyph = { ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'↓', ArrowRight:'→' };
-    const C = { ink:'#080b13', panel:'#131e35', panel2:'#293a5d', cyan:'#8df1d2', pink:'#f284a7', gold:'#e4bd8a', paper:'#d9c29e', text:'#edf3ff', muted:'#8997b8', floor:'#27334e', blue:'#73a3ff', red:'#ff668c', steel:'#7180a2' };
+    const C = { ink:'#100d19', panel:'#211b2d', panel2:'#756987', cyan:'#a5e9df', pink:'#db9bc5', gold:'#e7c99e', paper:'#e0cfe1', text:'#f3eafa', muted:'#b4a7c1', floor:'#393147', blue:'#8e88c5', red:'#ec829f', steel:'#877b9a' };
     const state = {
       mode:'title', resumeMode:'explore', time:0, last:0, camera:0, runStartedAt:0, endReason:'',
       player:{x:160,y:382,hp:5,maxHp:5,facing:1}, clues:new Set(),
@@ -125,16 +125,20 @@
     function drawBossEntity(x,y){const pulse=1+Math.sin(state.time*3)*.06;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.16;rect(-74,-22,148,118,C.cyan);ctx.globalAlpha=1;rect(-48,0,96,82,'#0b1225');rect(-38,8,76,62,'#35456b');rect(-28,-17,56,28,'#596e9a');rect(-23,20,15,13,C.pink);rect(8,20,15,13,C.cyan);rect(-38,43,76,8,'#9a79b5');rect(-64,14,22,11,C.pink);rect(42,14,22,11,C.cyan);rect(-41,74,25,13,'#263555');rect(16,74,25,13,'#263555');ctx.restore();}
 
     function drawBackground(cam){
-      const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#0d1425');sky.addColorStop(.6,'#18243b');sky.addColorStop(1,'#0a101d');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-      for(let i=0;i<17;i++){const x=((i*173-cam*.13)%1100+1100)%1100-70,h=100+(i%4)*28;rect(x,154-h/3,120,h,'#19243a');rect(x+12,170-h/3,28,9,'#2e3d5f');rect(x+54,170-h/3,28,9,'#2e3d5f');}
-      rect(0,300,W,115,'#1b263c');for(let i=0;i<18;i++){const x=i*76-(cam*.28%76);rect(x,325,43,7,'#2d3b5b');rect(x+8,345,8,36,'#222e4b');}
-      rect(0,415,W,125,C.floor);for(let x=0;x<W;x+=48){rect(x,448+(x%3)*3,28,3,'#303a54');rect(x+34,426,2,82,'#1b2337');}
-      ctx.globalAlpha=.24;for(let i=0;i<14;i++){const x=(i*97+state.time*12-cam*.08)%W,y=115+(i*41)%260;rect(x,y,2,22,'#9bc5de');rect(x+3,y+10,1,30,C.blue);}ctx.globalAlpha=.12;for(let i=0;i<42;i++){const x=(i*71+Math.floor(state.time*8)-cam*.05)%W,y=95+(i*47)%320;rect(x,y,2,2,C.paper);}ctx.globalAlpha=1;
+      const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#19152a');sky.addColorStop(.52,'#302844');sky.addColorStop(1,'#171520');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+      ctx.globalAlpha=.75;rect(750,75,38,38,'#cdb7dd');rect(758,69,26,5,'#cdb7dd');rect(744,88,6,18,'#cdb7dd');ctx.globalAlpha=1;
+      for(let i=0;i<18;i++){const x=((i*151-cam*.11)%1120+1120)%1120-75,h=125+(i%5)*24,top=252-h;rect(x,top,116,h,i%3===0?'#242136':'#201d32');rect(x+6,top-5,102,5,'#353047');for(let j=0;j<5;j++){const wx=x+13+(j%3)*31,wy=top+17+Math.floor(j/3)*43;rect(wx,wy,15,23,(i+j)%5===0?'#c99487':'#615779');rect(wx+3,wy+3,9,16,(i+j)%5===0?'#edc59c':'#9783ad');}}
+      rect(0,274,W,141,'#242033');for(let i=0;i<14;i++){const x=i*79-(cam*.24%79);rect(x,297,47,5,'#493c58');rect(x+8,316,7,47,'#30283d');rect(x+31,316,7,47,'#30283d');}
+      rect(0,415,W,125,C.floor);for(let x=0;x<W;x+=48){rect(x,448+(x%3)*3,28,3,'#5e5267');rect(x+34,426,2,82,'#292438');}
+      ctx.globalAlpha=.22;for(let i=0;i<18;i++){const x=(i*83+state.time*11-cam*.07)%W,y=115+(i*37)%270;rect(x,y,2,25,'#d4bedb');rect(x+3,y+8,1,27,C.blue);}ctx.globalAlpha=.12;for(let i=0;i<36;i++){const x=(i*71+Math.floor(state.time*7)-cam*.05)%W,y=96+(i*43)%318;rect(x,y,2,2,C.paper);}ctx.globalAlpha=1;
     }
     function drawWorld(){
       const cam=state.camera;ctx.save();ctx.translate(-cam,0);drawBackground(cam);
-      rect(0,76,2380,224,'#202b43');rect(0,76,2380,5,'#445171');
-      for(let x=40;x<2380;x+=180){rect(x,110,128,126,'#26334f');rect(x+16,126,42,34,'#172137');rect(x+72,126,42,34,'#172137');rect(x+16,178,42,34,'#172137');rect(x+72,178,42,34,'#172137');}
+      rect(0,76,2380,224,'#393247');rect(0,76,2380,5,'#83748e');
+      for(let x=40;x<2380;x+=180){rect(x,110,128,126,'#4b4058');rect(x+10,119,108,111,'#282438');for(let j=0;j<4;j++){const wx=x+18+(j%2)*47,wy=132+Math.floor(j/2)*48;rect(wx,wy,35,32,'#5b4d68');rect(wx+4,wy+4,27,24,(x+j)%5===0?'#d8ae8d':'#817091');}rect(x+6,108,116,6,'#675a70');}
+      rect(76,94,170,104,'#242235');rect(86,104,150,84,'#44405b');rect(91,109,67,74,'#32314b');rect(163,109,68,74,'#343149');for(let i=0;i<8;i++)rect(99+i*16,143+(i%3)*8,5,5,i%3===0?'#d5a88b':'#afa0c4');rect(78,196,166,8,'#95819c');
+      rect(278,123,112,69,'#d1b5a3');rect(289,134,90,49,'#e2cbb6');rect(298,144,34,3,'#856c68');rect(298,153,64,3,'#856c68');rect(298,162,54,3,'#856c68');
+      rect(468,194,130,22,'#755968');rect(478,216,9,48,'#443445');rect(581,216,9,48,'#443445');rect(488,181,91,13,'#a7898f');
       for(let x=140;x<2380;x+=280){rect(x,78,4,24,'#53627f');rect(x-15,101,34,7,'#0b1221');ctx.globalAlpha=.12;rect(x-42,108,84,42,C.gold);ctx.globalAlpha=1;rect(x-7,104,14,9,C.gold);}
       rect(80,92,410,5,'#5a6684');rect(80,98,180,3,'#2e3b5b');rect(1360,92,360,5,'#5a6684');rect(1660,98,230,3,'#2e3b5b');
       rect(118,124,134,56,'#34425f');rect(130,136,108,4,C.cyan);text('RE:PLAY',184,161,17,C.text,'center');text('PRIVATE EYES',184,175,8,C.gold,'center');
@@ -155,8 +159,29 @@
     function drawHUD(){
       panel(18,16,304,67,'rgba(11,16,29,.94)',C.paper);rect(30,28,5,31,C.cyan);text('CASE 01 / THE STOPPED CLOCK',46,38,12,C.cyan);text(`단서 ${state.clues.size}/4`,46,61,13,C.text);for(let i=0;i<4;i++)rect(112+i*15,53,10,10,i<state.clues.size?C.gold:'#343d55');text('HP',190,61,11,C.muted);for(let i=0;i<state.player.maxHp;i++)rect(218+i*17,53,12,9,i<state.player.hp?C.pink:'#3a4054');panel(748,16,194,38,'rgba(11,16,29,.82)',C.paper);text(state.mode==='boss'?'RECORD ROOM / SYNC':'NIGHT SHIFT / 22:10',845,40,11,state.mode==='boss'?C.cyan:C.muted,'center');if(state.toast&&performance.now()<state.toastUntil){panel(250,478,460,36,'#111a2c',C.paper);text(state.toast,480,501,13,C.text,'center');}
     }
-    function drawTitle(){rect(0,0,W,H,'#0d1425');for(let i=0;i<12;i++){const x=(i*91+40)%W,y=100+(i%4)*88;rect(x,y,42,6,'#1d2e4d');rect(x+8,y+16,26,6,'#1d2e4d');}rect(68,68,824,404,'#121c30');ctx.strokeStyle=C.paper;ctx.lineWidth=2;ctx.strokeRect(69,69,822,402);rect(94,94,178,52,C.paper);text('CASE FILE / 01',183,119,14,'#362b37','center');text('NIGHT SHIFT',183,136,9,'#735b54','center');text('OUT OF',480,170,58,C.text,'center');text('SYNC',480,232,74,C.cyan,'center');text('두 기억이 어긋난 밤',480,268,16,C.gold,'center');rect(237,305,486,2,C.paper);text('낡은 사무소에서 시작된 5분짜리 미제 사건',480,345,16,C.text,'center');text('ENTER / CLICK TO START',480,400,14,C.pink,'center');text('방향키 이동 · E 조사 · 머리 위 방향키에 맞춰 전투',480,434,13,C.muted,'center');}
-    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(5,8,15,.42)');panel(84,330,792,150,'#151e33','#586789');rect(104,348,178,30,C.cyan);text(state.dialogue.title,193,369,14,C.ink,'center');const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,110,410,690,25,20,C.text);text(`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,840,458,12,C.gold,'right');}
+    function drawTitle(){
+      rect(0,0,W,H,'#171321');
+      // Moonlit city blocks frame a small detective office and its warm window.
+      rect(0,86,240,337,'#211c2d');rect(718,70,242,353,'#211c2d');
+      for(let i=0;i<10;i++){const lx=17+(i%5)*43,ly=126+Math.floor(i/5)*91;rect(lx,ly,29,48,'#332b43');rect(lx+5,ly+8,7,13,i%4===0?'#d7a98f':'#766685');rect(lx+17,ly+8,7,13,'#70617f');rect(lx+5,ly+28,7,13,'#655572');rect(lx+17,ly+28,7,13,'#88748d');}
+      for(let i=0;i<10;i++){const rx=739+(i%5)*42,ry=110+Math.floor(i/5)*96;rect(rx,ry,29,50,'#30283f');rect(rx+5,ry+8,7,13,i%3===0?'#d7a98f':'#766685');rect(rx+17,ry+8,7,13,'#70617f');rect(rx+5,ry+29,7,13,'#655572');rect(rx+17,ry+29,7,13,'#88748d');}
+      rect(365,71,44,44,'#c9b4d6');rect(372,64,28,7,'#c9b4d6');rect(355,87,9,17,'#c9b4d6');
+      rect(0,423,W,117,'#211d2a');for(let i=0;i<12;i++){const x=i*87;rect(x,465+(i%3)*7,x+53,469+(i%3)*7,'#594d61');rect(x+20,488+(i%2)*8,x+78,492+(i%2)*8,'#332b3b');}
+      rect(48,302,146,121,'#352d3d');rect(60,319,120,104,'#171521');rect(72,338,96,85,'#6c5667');rect(82,350,76,73,'#c5a18b');rect(91,362,57,5,'#705660');rect(91,375,48,4,'#816670');rect(91,388,61,4,'#816670');
+      rect(786,211,59,149,'#5e4c62');rect(794,224,43,127,'#d6b6a1');rect(801,236,29,4,'#624e61');rect(801,248,22,4,'#72586a');
+      // cables and narrow alley perspective
+      ctx.strokeStyle='#110f1a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(20,89);ctx.bezierCurveTo(220,102,284,61,475,122);ctx.moveTo(940,82);ctx.bezierCurveTo(755,103,678,69,492,119);ctx.stroke();
+      ctx.fillStyle='#15121e';ctx.beginPath();ctx.moveTo(240,423);ctx.lineTo(720,423);ctx.lineTo(602,288);ctx.lineTo(359,288);ctx.closePath();ctx.fill();
+      drawPixelCharacter(151,380,1,false);
+      panel(253,64,454,410,'rgba(23,19,34,.64)',C.paper);
+      rect(286,93,388,3,'#766582');text('RE:PLAY / CASE 01',480,119,11,C.paper,'center');
+      text('OUT OF',480,190,57,C.text,'center');text('SYNC',480,254,75,C.cyan,'center');
+      rect(381,274,198,2,C.pink);text('두 얼굴, 하나의 기억',480,302,14,C.paper,'center');
+      text('낡은 도시에서 다시 열린 미제 사건',480,338,12,C.muted,'center');
+      text('▶   사건을 시작한다',480,386,15,C.cyan,'center');text('ENTER',480,412,10,C.paper,'center');
+      text('← → 이동     E 조사     TAB 단서 보드',480,451,10,C.muted,'center');
+    }
+    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(10,7,16,.30)');panel(72,324,816,166,'rgba(31,25,43,.97)',C.paper);rect(91,343,118,29,'#e1cddd');text(state.dialogue.title,150,363,13,'#392d43','center');rect(91,382,3,76,C.pink);const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,111,411,728,25,19,C.text);text(`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,852,470,11,C.paper,'right');}
     function drawPuzzle(){drawWorld();rect(0,0,W,H,'rgba(5,8,15,.48)');panel(218,112,524,310,'#121c30','#6f7fa5');text('기록실 잠금 장치',480,158,24,C.text,'center');text('라디오에서 들은 숫자를 입력하자',480,187,14,C.muted,'center');text(state.puzzle.input.padEnd(4,'_').split('').join('  '),480,264,48,C.gold,'center');text('힌트: 멈춘 시계 / 라디오 기록',480,316,14,C.cyan,'center');text('숫자키 2 2 1 0   ·   ESC 닫기',480,370,14,C.text,'center');}
     function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
     function drawBeatPrompt(label,sequence,accent,progress){const px=Math.max(112,Math.min(W-112,state.player.x-state.camera));const py=state.player.y-126,width=sequence.length*42+28;panel(px-width/2,py-34,width,72,'rgba(9,14,27,.96)',C.paper);rect(px-width/2+10,py-25,3,53,accent);text(label,px,py-12,10,accent,'center');sequence.forEach((n,i)=>drawArrowChip(px+(i-(sequence.length-1)/2)*42,py+14,glyph[n],i===0,accent));rect(px-1,py+39,2,18,accent);rect(px-5,py+56,10,3,accent);if(progress)text(progress,px+width/2-10,py-12,10,C.muted,'right');if(state.fx.hitAt&&performance.now()-state.fx.hitAt<520){const a=1-(performance.now()-state.fx.hitAt)/520;ctx.globalAlpha=a;text(label==='SYNC'?'+ SYNC':'+1',px+58,py-52,17,C.cyan,'center');ctx.globalAlpha=1;}if(state.fx.missAt&&performance.now()-state.fx.missAt<520){const a=1-(performance.now()-state.fx.missAt)/520;ctx.globalAlpha=a;text('OFF BEAT',px+58,py-52,14,C.pink,'center');ctx.globalAlpha=1;}}
