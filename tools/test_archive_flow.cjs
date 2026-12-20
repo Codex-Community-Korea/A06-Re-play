@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(
 let source=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
 const marker='    requestAnimationFrame(loop);\n  })();';
 assert(source.includes(marker),'Game entry point missing');
-source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom,bossSongMs,BOSS_CHART,BOSS_BEAT_MS,canMoveVertically};\n'+marker);
+source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom,bossSongMs,BOSS_CHART,BOSS_BEAT_MS,canMoveVertically,bossFallFrameIndex,BOSS_DOWN_DURATION};\n'+marker);
 let clock=1000;
 const events={};
 const gradient={addColorStop(){}};
@@ -126,7 +126,8 @@ let guard=12;
 while(s.mode==='boss'&&guard-->0)hitAt(0);
 assert.equal(s.mode,'bossDown');assert(s.boss.perfect>=3);
 assert(s.boss.hit<10,'Perfect timing and combos accelerate knockdown');
-g.render();clock+=1101;g.update(0,clock);
+assert.deepEqual([0,130,260,390,520,650,1300].map(g.bossFallFrameIndex),[0,1,2,3,4,5,5]);
+g.render();clock+=g.BOSS_DOWN_DURATION+1;g.update(0,clock);
 assert.equal(s.mode,'explore');assert(s.bossDefeated);g.render();
 interact(480,455);assert.equal(s.mode,'truth');
 for(let page=0;page<6;page++){
