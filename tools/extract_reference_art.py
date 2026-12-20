@@ -1,5 +1,6 @@
 from pathlib import Path
 from PIL import Image
+from PIL import ImageEnhance, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets" / "reference-art"
@@ -11,7 +12,13 @@ room_night = Image.open(Path(r"C:\Users\jseoy\OneDrive\문서\카카오톡 받�
 faces = Image.open(Path(r"C:\Users\jseoy\Downloads\두 얼굴, 하나의 인물_ 아웃 오브 싱크.png")).convert("RGB")
 
 # Keep only scene art from the supplied sheets; omit their montage labels and UI.
-city.crop((150, 0, 842, 389)).save(ASSETS / "moonlit-detective-city.png", optimize=True)
+city_crop = city.crop((150, 0, 842, 389))
+city_crop.save(ASSETS / "moonlit-detective-city.png", optimize=True)
+extension = ImageOps.mirror(city_crop)
+extension = ImageEnhance.Color(extension).enhance(.72)
+wash = Image.new("RGB", extension.size, "#81779f")
+extension = Image.blend(extension, wash, .12)
+extension.save(ASSETS / "moonlit-alley-extension.png", optimize=True)
 room_day.crop((184, 68, 1496, 808)).save(ASSETS / "doyun-room.png", optimize=True)
 room_night.crop((184, 68, 1496, 808)).save(ASSETS / "harin-room.png", optimize=True)
 faces.crop((532, 14, 824, 419)).save(ASSETS / "doyun-portrait.png", optimize=True)
