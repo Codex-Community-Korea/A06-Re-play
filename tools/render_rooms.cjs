@@ -19,13 +19,13 @@ function renderRoom(night){
       let v,env;
       if(kind==='bed'){
         env=Math.min(1,t/.38,(len-t)/.45);
-        v=(Math.sin(p)+.32*Math.sin(p*(night?1.006:1.002))+.2*Math.sin(2*p))/1.52;
+        v=(Math.sin(p)+.22*Math.sin(p*1.002)+.16*Math.sin(2*p))/1.38;
       }else if(kind==='keys'){
         env=Math.min(1,t/.007,(len-t)/.1)*Math.exp(-t*3.1);
         v=Math.sin(p)+.36*Math.sin(2*p)*Math.exp(-t*4)+.13*Math.sin(3*p)*Math.exp(-t*7);
       }else{
         env=Math.min(1,t/.022,(len-t)/.12)*Math.exp(-t*2);
-        v=Math.sin(p+1.1*Math.sin(p*1.503)*Math.exp(-t*3));
+        v=Math.sin(p+.55*Math.sin(p*2)*Math.exp(-t*4))+.12*Math.sin(3*p)*Math.exp(-t*6);
       }
       const a=v*env*vol;
       add(off+j,a,pan);
@@ -38,27 +38,24 @@ function renderRoom(night){
   let filtered=0;
   for(let i=-1500;i<count;i++){
     const n=noise(); filtered+=.04*(n-filtered);
-    if(i>=0) add(i,filtered*(night?.095:.065)+(n-filtered)*.005,-.3);
+    if(i>=0) add(i,filtered*.055+(n-filtered)*.004,-.3);
   }
-  const chords=night
-    ? [[45,52,56,60],[41,48,52,56],[46,53,57,60],[45,52,55,59]]
-    : [[50,57,60,64],[46,53,57,62],[43,50,53,57],[48,55,59,62]];
-  const tune=night
-    ? [[0,76,0,0,73,0],[72,0,0,68,0,0],[0,77,0,74,0,0],[71,0,68,0,0,0]]
-    : [[74,0,77,76,0,69],[70,74,0,72,69,0],[67,70,69,0,65,67],[72,0,71,69,0,67]];
+  // A shared motif represents their shared identity.
+  const chords=[[50,57,60,64],[46,53,57,62],[43,50,53,57],[48,55,59,62]];
+  const tune=[[74,0,77,76,0,69],[70,74,0,72,69,0],[67,70,69,0,65,67],[72,0,71,69,0,67]];
   for(let b=0;b<12;b++){
     const t=b*2, chord=chords[b%4];
-    chord.forEach((n,k)=>tone(t,2.3,n,night?.026:.022,[-.65,-.2,.2,.65][k],'bed'));
-    tone(t,1.7,chord[0]-12,night?.06:.045,0,'bed');
+    chord.forEach((n,k)=>tone(t,2.3,n,night?.022:.024,[-.65,-.2,.2,.65][k],'bed'));
+    tone(t,1.7,chord[0]-12,.045,0,'bed');
     if(night){
-      for(const pos of [.25,1.25,1.75])
-        tone(t+pos,.32,chord[1]+12,.023,pos<1?-.55:.55,'bell');
+      for(const pos of [.33,1,1.66])
+        tone(t+pos,.42,chord[1]+12,.023,pos<1?-.55:.55,'bell');
     }else{
       for(let k=0;k<4;k++)
         tone(t+k*.5,.7,chord[1+k%3]+12,.028,k%2?.4:-.4,'keys');
     }
     tune[b%4].forEach((n,k)=>{
-      if(n) tone(t+k/3,.85,n,night?.045:.065,night?-.3:.12,night?'bell':'keys');
+      if(n) tone(t+k/3+(night && k%2===0 ? .10 : 0),.85,n,night?.055:.065,night?-.3:.12,night?'bell':'keys');
     });
   }
   let peak=0;
