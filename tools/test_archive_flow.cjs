@@ -33,7 +33,10 @@ function interact(x,y){at(x,y);key('KeyE');}
 function finishPowerIntro(){
   assert.equal(s.mode,'roomPowerIntro');
   for(let i=0;i<3;i++){
-    assert.equal(s.roomPowerIntro.index,i);g.render();key('Space');key('Space');
+    assert.equal(s.roomPowerIntro.index,i);g.render();
+    key('Enter');key('KeyE');
+    assert.equal(s.roomPowerIntro.index,i);
+    key('Space');key('Space');
   }
   assert.equal(s.mode,'roomChallenge');
 }
@@ -51,7 +54,9 @@ function solveLights(){
   }
   assert.equal(s.mode,'dialogue');
   assert.equal(s.dialogue.lines[0],'! 불이 들어온 것 같다.');
-  dialogue();
+  key('Enter');key('KeyE');
+  assert.equal(s.mode,'dialogue');
+  key('Space');
   assert.equal(s.mode,'explore');
   assert.equal(s.roomLightFlash.location,s.location,'Final light pulse should reach the room');
 }

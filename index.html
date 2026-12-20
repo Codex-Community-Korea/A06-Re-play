@@ -159,7 +159,7 @@
       state.mode=mode;state.last=now;
     }
     function toast(message, ms=1800) { state.toast=message; state.toastUntil=performance.now()+ms; }
-    function say(title, lines, onDone, image=null) { state.dialogue={title,lines,onDone,image}; state.dialogueIndex=0; setMode('dialogue'); }
+    function say(title, lines, onDone, image=null, spaceOnly=false) { state.dialogue={title,lines,onDone,image,spaceOnly}; state.dialogueIndex=0; setMode('dialogue'); }
     function advanceDialogue() {
       if (!state.dialogue) return;
       state.dialogueIndex++;
@@ -227,7 +227,7 @@
           intro.nextAt=now+45;
           if(intro.chars===line.length) intro.holdUntil=now+1100;
         }
-      } else if(now>=intro.holdUntil) advanceRoomPowerIntro();
+      }
     }
     function shuffle(values) {
       const result=[...values];
@@ -272,7 +272,7 @@
         beep(880,.16,'sine');
         say('탐정',['! 불이 들어온 것 같다.'],()=>{
           toast('빛이 닿은 곳의 물건을 조사하자.',2800);
-        },art.detectiveSprite);
+        },art.detectiveSprite,true);
       }
     }
     function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
@@ -432,7 +432,11 @@
       const k=e.code; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k)) e.preventDefault();
       if(state.mode==='bossDown')return;
       if(state.mode==='roomPowerIntro'){
-        if(!e.repeat&&(k==='Space'||k==='Enter'))advanceRoomPowerIntro();
+        if(!e.repeat&&k==='Space')advanceRoomPowerIntro();
+        return;
+      }
+      if(state.mode==='dialogue'&&state.dialogue.spaceOnly) {
+        if(!e.repeat&&k==='Space')advanceDialogue();
         return;
       }
       if(state.mode==='roomChallenge') {
@@ -450,7 +454,7 @@
     });
     window.addEventListener('keyup',e=>keys.delete(e.code));
     canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();state.pointerX=(e.clientX-r.left)*W/r.width;state.pointerY=(e.clientY-r.top)*H/r.height;canvas.style.cursor=state.mode==='title'&&state.pointerX>=350&&state.pointerX<=620&&state.pointerY>=402&&state.pointerY<=450?'pointer':'default';});
-    canvas.addEventListener('click',e=>{if(state.mode==='title'){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(x>=350&&x<=620&&y>=402&&y<=450)resetGame();}else if(state.mode==='ending'||state.mode==='gameover')resetGame();else if(state.mode==='intro')advanceIntro();else if(state.mode==='dialogue')advanceDialogue();});
+    canvas.addEventListener('click',e=>{if(state.mode==='title'){const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;if(x>=350&&x<=620&&y>=402&&y<=450)resetGame();}else if(state.mode==='ending'||state.mode==='gameover')resetGame();else if(state.mode==='intro')advanceIntro();else if(state.mode==='dialogue'&&!state.dialogue.spaceOnly)advanceDialogue();});
 
     function update(dt,now){
       state.time+=dt; state.fx.shake=Math.max(0,state.fx.shake-dt*2.4); state.fx.pulse=Math.max(0,state.fx.pulse-dt*2.6);
@@ -664,6 +668,7 @@
         const width=ctx.measureText(line).width;
         rect(W/2+width/2+5,H/2-22,2,25,'#ffffff');
       }
+      text('SPACE · 다음',W/2,H-45,13,'#ffffff','center');
     }
     function drawRoomChallenge() {
       const c=state.lightChallenge,progress=c.index/c.buttons.length;
@@ -739,7 +744,7 @@
       if(hover){ctx.save();ctx.strokeStyle='rgba(244,220,232,.9)';ctx.lineWidth=2;ctx.shadowColor=C.pink;ctx.shadowBlur=14;ctx.beginPath();ctx.roundRect(354,402,263,46,4);ctx.stroke();ctx.restore();}
     }
     function drawIntro(){rect(0,0,W,H,'#050408');text('OUT OF SYNC   /   CASE 01',480,105,12,C.cyan,'center');const line=introLines[state.introPage]||'',shown=line.slice(0,state.introChars);text(shown,480,286,26,C.paper,'center');if(state.introChars<line.length&&Math.floor(state.time*2)%2===0){ctx.font='26px "Malgun Gothic", sans-serif';ctx.fillStyle=C.cyan;ctx.fillRect(481+ctx.measureText(shown).width/2,258,3,32);}text('SPACE  ·  다음 문장',480,470,12,C.muted,'center');}
-    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(10,7,16,.30)');panel(72,324,816,166,'rgba(31,25,43,.97)',C.paper);panel(91,342,132,132,'#2a2437','#82738c');const portrait=state.dialogue.image||(state.dialogue.title.includes('하린')?art.harinPortrait:art.doyunPortrait);if(!drawSquarePortrait(portrait,95,346,124))drawTwinCharacter(157,397,state.dialogue.title.includes('하린'));rect(239,343,210,29,'#e1cddd');text(state.dialogue.title,344,363,13,'#392d43','center');rect(239,385,3,70,C.pink);const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,258,405,584,22,16,C.text,3);text(`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,852,470,11,C.paper,'right');}
+    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(10,7,16,.30)');panel(72,324,816,166,'rgba(31,25,43,.97)',C.paper);panel(91,342,132,132,'#2a2437','#82738c');const portrait=state.dialogue.image||(state.dialogue.title.includes('하린')?art.harinPortrait:art.doyunPortrait);if(!drawSquarePortrait(portrait,95,346,124))drawTwinCharacter(157,397,state.dialogue.title.includes('하린'));rect(239,343,210,29,'#e1cddd');text(state.dialogue.title,344,363,13,'#392d43','center');rect(239,385,3,70,C.pink);const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,258,405,584,22,16,C.text,3);text(state.dialogue.spaceOnly?'SPACE · 다음':`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,852,470,11,C.paper,'right');}
     function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
     function drawEnemyBar(x,y,hp,maxHp,name,accent){const xx=Math.max(72,Math.min(W-72,x));panel(xx-65,y-22,130,34,'rgba(9,14,27,.92)',accent);text(name,xx,y-7,10,accent,'center');rect(xx-48,y+1,96,6,'#2b334c');rect(xx-48,y+1,96*(hp/maxHp),6,accent);}
     function drawHitFX(){const age=performance.now()-state.fx.hitAt;if(age<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-12;const a=1-age/300;ctx.save();ctx.globalAlpha=a;rect(px+22,py-19,42,4,C.cyan);rect(px+39,py-34,4,34,C.gold);rect(px+57,py-10,20,4,C.pink);ctx.restore();}const missAge=performance.now()-state.fx.missAt;if(missAge<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-18;ctx.save();ctx.globalAlpha=1-missAge/300;rect(px-42,py-18,31,4,C.pink);rect(px-28,py-32,4,31,C.red);ctx.restore();}}
