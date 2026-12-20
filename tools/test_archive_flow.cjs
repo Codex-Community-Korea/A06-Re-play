@@ -31,6 +31,12 @@ function transition(){assert.equal(s.mode,'transition');clock=s.transition.start
 function dialogue(){let guard=20;while(s.mode==='dialogue'&&guard-->0)key('KeyE');assert(guard>0);}
 function interact(x,y){at(x,y);key('KeyE');}
 function solveLights(){
+  assert.equal(s.mode,'roomPowerIntro');
+  for(let i=0;i<3;i++){
+    assert.equal(s.roomPowerIntro.index,i);
+    g.render();
+    key('Space');key('Space');
+  }
   assert.equal(s.mode,'roomChallenge');
   g.render();
   const order=Array.from(s.lightChallenge.order);

@@ -41,7 +41,7 @@
       player:{x:160,y:505,hp:10,maxHp:10,facing:1,invulnerableUntil:0}, pointerX:-1,pointerY:-1, clues:new Set(),
       bossDefeated:false, dialogue:null, dialogueIndex:0, pendingArchiveNotice:false,
       toast:'', toastUntil:0,
-      roomLights:{}, lightChallenge:null,
+      roomLights:{}, lightChallenge:null, roomPowerIntro:null,
       boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:950,hit:0,miss:0,flash:''},
       fx:{hitAt:0,missAt:0,pulse:0,shake:0}, audio:null, lastFootstepStep:-1, tutorial:true
     };
@@ -74,7 +74,7 @@
       state.mode='intro'; bossSuspendedAt=null; state.resumeMode='explore'; state.location='alley'; state.time=0; state.last=performance.now(); state.camera=0; state.runStartedAt=performance.now(); state.endReason='';state.introPage=0;state.introChars=0;state.introNextAt=performance.now()+180;
       state.player={x:160,y:505,hp:10,maxHp:10,facing:1,invulnerableUntil:0}; state.clues=new Set(); state.bossDefeated=false; state.pendingArchiveNotice=false;state.transition=null;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
-      state.roomLights={}; state.lightChallenge=null;
+      state.roomLights={}; state.lightChallenge=null; state.roomPowerIntro=null;
       state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1500,beatMs:950,hit:0,miss:0,flash:''};
       state.transition=null;
       state.fx={hitAt:0,missAt:0,pulse:0,shake:0}; state.lastFootstepStep=-1; ensureAudio(); beep(220, .05, 'sine');
@@ -129,7 +129,39 @@
       state.lastFootstepStep=-1;
       const names={alley:'사무소 앞 골목으로 나왔다.',apartmentExterior:'청명 아파트 앞에 도착했다.',corridor:'NPC들이 있는 복도로 돌아왔다.',doyunRoom:'도윤의 방을 조사한다.',harinRoom:'하린의 방을 조사한다.',archiveHall:'8층에 도착했다. 오른쪽 비밀의 방으로 향하자.',archive:'기록실 안쪽에서 박자가 들린다.'};
       toast(names[location]||'',2300);
-      if(['doyunRoom','harinRoom'].includes(location)&&!state.roomLights[location])startRoomLights();
+      if(['doyunRoom','harinRoom'].includes(location)&&!state.roomLights[location])startRoomPowerIntro();
+    }
+    const roomPowerLines=[
+      '젠장 아파트에 전기가 나갔다.',
+      '조명을 복구해야 단서를 찾을 수 있는데..',
+      '최대한 빨리 복구해보자'
+    ];
+    function startRoomPowerIntro() {
+      state.roomPowerIntro={index:0,chars:0,nextAt:performance.now()+160,holdUntil:0};
+      keys.clear(); setMode('roomPowerIntro');
+    }
+    function advanceRoomPowerIntro() {
+      const intro=state.roomPowerIntro;
+      if(intro.chars<roomPowerLines[intro.index].length) {
+        intro.chars=roomPowerLines[intro.index].length;
+        intro.holdUntil=performance.now()+1000;
+        return;
+      }
+      intro.index++;
+      if(intro.index>=roomPowerLines.length) {
+        state.roomPowerIntro=null; state.transition=null; startRoomLights(); return;
+      }
+      intro.chars=0;intro.holdUntil=0;intro.nextAt=performance.now()+160;
+    }
+    function updateRoomPowerIntro(now) {
+      const intro=state.roomPowerIntro, line=roomPowerLines[intro.index];
+      if(intro.chars<line.length) {
+        if(now>=intro.nextAt) {
+          intro.chars++;
+          intro.nextAt=now+45;
+          if(intro.chars===line.length) intro.holdUntil=now+1100;
+        }
+      } else if(now>=intro.holdUntil) advanceRoomPowerIntro();
     }
     function shuffle(values) {
       const result=[...values];
@@ -303,6 +335,10 @@
     }
     window.addEventListener('keydown',e=>{
       const k=e.code; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k)) e.preventDefault();
+      if(state.mode==='roomPowerIntro') {
+        if(!e.repeat && (k==='Space'||k==='Enter')) advanceRoomPowerIntro();
+        return;
+      }
       if(state.mode==='roomChallenge') {
         if(!e.repeat) handleRoomLights(k);
         return;
@@ -322,13 +358,14 @@
 
     function update(dt,now){
       state.time+=dt; state.fx.shake=Math.max(0,state.fx.shake-dt*2.4); state.fx.pulse=Math.max(0,state.fx.pulse-dt*2.6);
+      if(state.mode==='roomPowerIntro') updateRoomPowerIntro(now);
       if(state.mode==='roomChallenge'&&now>=state.lightChallenge.deadline)state.lightChallenge.failed=true;
       if(state.mode==='intro'&&state.introPage<introLines.length&&now>=state.introNextAt){const line=introLines[state.introPage];if(state.introChars<line.length){state.introChars++;state.introNextAt=now+43;}}
       if(state.mode==='transition'&&state.transition){const t=(now-state.transition.start)/state.transition.duration;if(t>=.5&&!state.transition.applied){state.transition.applied=true;applyLocation(state.transition.location,state.transition.x);}if(t>=1){const to=state.transition.location;state.transition=null;if(to==='archive'&&!state.bossDefeated){
         say('기록실의 인물',['기록실에 들어왔군.','네가 모은 기억의 박자를 보여 줘.'],()=>{
           setMode('boss');state.boss.nextBeat=performance.now()+1700;
         },art.bossPortrait);
-      }else if(state.mode!=='roomChallenge')setMode('explore');}}
+      }else if(!['roomChallenge','roomPowerIntro'].includes(state.mode))setMode('explore');}}
       const previousX=state.player.x,previousY=state.player.y;
       if(state.mode==='explore'){const walking=keys.has('ArrowLeft')||keys.has('ArrowRight')||keys.has('ArrowUp')||keys.has('ArrowDown'),speed=190*dt,limits=({alley:[490,532],apartmentExterior:[350,495],corridor:[355,430],doyunRoom:[348,492],harinRoom:[348,492],archiveHall:[370,490],archive:[350,490]})[state.location]||[350,490];if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}if(keys.has('ArrowUp'))state.player.y-=speed;if(keys.has('ArrowDown'))state.player.y+=speed;state.player.x=Math.max(45,Math.min(915,state.player.x));state.player.y=Math.max(limits[0],Math.min(limits[1],state.player.y));state.camera=0;updateFootsteps(Math.hypot(state.player.x-previousX,state.player.y-previousY));}
       else updateFootsteps(0);
@@ -470,6 +507,17 @@
       panel(18,94,207,32,'rgba(12,15,27,.82)',C.paper);text(names[state.location]||'NIGHT ALLEY',32,115,11,C.cyan);
       const near=state.mode==='explore'&&nearestObject();if(near)drawInteractionPrompt(near);
     }
+    function drawRoomPowerIntro() {
+      const intro=state.roomPowerIntro;
+      const line=roomPowerLines[intro.index].slice(0,intro.chars);
+      rect(0,0,W,H,'#000000');
+      text(line,W/2,H/2,25,'#ffffff','center');
+      if(Math.floor(performance.now()/400)%2===0) {
+        ctx.font='25px "Malgun Gothic", sans-serif';
+        const width=ctx.measureText(line).width;
+        rect(W/2+width/2+5,H/2-22,2,25,'#ffffff');
+      }
+    }
     function drawRoomChallenge() {
       const c=state.lightChallenge;
       rect(0,0,W,H,'#060711');
@@ -576,7 +624,7 @@
     }
     function drawEnd(title,subtitle,color){if(art.endingBg.complete&&art.endingBg.naturalWidth)ctx.drawImage(art.endingBg,0,0,W,H);else rect(0,0,W,H,'#171321');rect(0,0,W,H,'rgba(18,14,29,.48)');rect(74,70,812,398,'rgba(39,33,54,.92)');ctx.strokeStyle=C.paper;ctx.lineWidth=2;ctx.strokeRect(75,71,810,396);rect(104,101,180,29,C.paper);text(title==='CASE CLOSED'?'CASE REPORT':'SIGNAL LOST',194,121,12,'#382d37','center');text(title,480,190,48,color,'center');wrap(subtitle,250,260,460,28,17,C.text);if(title==='CASE CLOSED'){rect(222,313,516,2,C.paper);const elapsed=Math.max(0,Math.floor((performance.now()-state.runStartedAt)/1000)),minutes=String(Math.floor(elapsed/60)).padStart(2,'0'),seconds=String(elapsed%60).padStart(2,'0');text(`단서 ${state.clues.size}/4`,292,344,13,C.text,'center');text(`SYNC ${state.boss.hit}/10`,426,344,13,C.cyan,'center');text(`체력 ${state.player.hp}/${state.player.maxHp}`,560,344,13,C.pink,'center');text(`기록 시간 ${minutes}:${seconds}`,692,344,13,C.paper,'center');}else{text(state.endReason||'기록은 아직 잠긴 채다.',480,332,13,C.muted,'center');}text('ENTER / CLICK TO REPLAY',480,408,14,C.gold,'center');}
     function drawScreenFX(){ctx.save();ctx.globalAlpha=.045;for(let y=0;y<H;y+=4)rect(0,y,W,1,'#d4e4ff');ctx.globalAlpha=.035;for(let i=0;i<80;i++){const x=(i*83+Math.floor(state.time*60))%W,y=(i*47)%H;rect(x,y,2,2,C.paper);}ctx.globalAlpha=.15;const v=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,560);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);ctx.restore();}
-    function render(){ctx.clearRect(0,0,W,H);if(state.mode==='title')drawTitle();else if(state.mode==='intro')drawIntro();else if(state.mode==='explore'||state.mode==='transition')drawWorld();else if(state.mode==='roomChallenge')drawRoomChallenge();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='boss')drawBoss();else if(state.mode==='pause')drawPause();else if(state.mode==='evidence')drawEvidence();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();if(state.mode==='transition'&&state.transition){const p=Math.max(0,Math.min(1,(performance.now()-state.transition.start)/state.transition.duration)),alpha=p<.5?p*2:(1-p)*2;rect(0,0,W,H,`rgba(0,0,0,${alpha})`);}}
+    function render(){ctx.clearRect(0,0,W,H);if(state.mode==='roomPowerIntro'){drawRoomPowerIntro();return;}if(state.mode==='title')drawTitle();else if(state.mode==='intro')drawIntro();else if(state.mode==='explore'||state.mode==='transition')drawWorld();else if(state.mode==='roomChallenge')drawRoomChallenge();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='boss')drawBoss();else if(state.mode==='pause')drawPause();else if(state.mode==='evidence')drawEvidence();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();if(state.mode==='transition'&&state.transition){const p=Math.max(0,Math.min(1,(performance.now()-state.transition.start)/state.transition.duration)),alpha=p<.5?p*2:(1-p)*2;rect(0,0,W,H,`rgba(0,0,0,${alpha})`);}}
     function loop(now){const dt=Math.min(.033,(now-state.last)/1000||0);state.last=now;update(dt,now);render();requestAnimationFrame(loop);}
     requestAnimationFrame(loop);
   })();
