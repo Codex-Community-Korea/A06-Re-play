@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(
 let source=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
 const marker='    requestAnimationFrame(loop);\n  })();';
 assert(source.includes(marker),'Game entry point missing');
-source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom,bossSongMs,BOSS_CHART,BOSS_BEAT_MS,canMoveVertically,bossFallFrameIndex,BOSS_DOWN_DURATION};\n'+marker);
+source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom,bossSongMs,BOSS_CHART,BOSS_BEAT_MS,bossNoteX,canMoveVertically,bossFallFrameIndex,BOSS_DOWN_DURATION};\n'+marker);
 let clock=1000;
 const events={};
 const gradient={addColorStop(){}};
@@ -147,6 +147,9 @@ console.log('PASS: exploration, four clues, stair gating, 8F door, boss and endi
 
 const score=JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/audio/boss-score.json'),'utf8'));
 assert.equal(60000/g.BOSS_BEAT_MS,score.bpm);
+assert.equal(g.bossNoteX(1000,1000),480,'A note meets the center line at its audio timestamp');
+assert.equal(g.bossNoteX(1000,1000+g.BOSS_BEAT_MS),404,'Notes travel one beat per beat');
+assert.equal(g.bossNoteX(1000+g.BOSS_BEAT_MS/2,1000),518,'Half-beat spacing follows the music');
 assert.equal(JSON.stringify(Array.from(g.BOSS_CHART,x=>x[0])),JSON.stringify(score.noteBeats));
 assert.equal(JSON.stringify(Array.from(g.BOSS_CHART,x=>x[1])),JSON.stringify(score.keys));
 console.log('PASS: audio score matches game chart and movement limits');

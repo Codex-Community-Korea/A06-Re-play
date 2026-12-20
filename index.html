@@ -37,6 +37,7 @@
     const glyph = { ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'↓', ArrowRight:'→' };
     const BOSS_BPM=144, BOSS_BEAT_MS=60000/BOSS_BPM, BOSS_PHRASE_MS=32*BOSS_BEAT_MS;
     const BOSS_WINDOW_MS=145, BOSS_PERFECT_MS=48, BOSS_STAGGER_MAX=10;
+    const BOSS_TRAVEL_BEATS=3, BOSS_BEAT_PIXELS=76;
     const BOSS_CHART=[
       [4,'ArrowLeft'],[6,'ArrowUp'],[7.5,'ArrowRight'],[10.5,'ArrowDown'],
       [14,'ArrowRight'],[17,'ArrowUp'],[20,'ArrowLeft'],[23.5,'ArrowDown'],
@@ -820,26 +821,42 @@
     function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
     function drawEnemyBar(x,y,hp,maxHp,name,accent){const xx=Math.max(72,Math.min(W-72,x));panel(xx-65,y-22,130,34,'rgba(9,14,27,.92)',accent);text(name,xx,y-7,10,accent,'center');rect(xx-48,y+1,96,6,'#2b334c');rect(xx-48,y+1,96*(hp/maxHp),6,accent);}
     function drawHitFX(){const age=performance.now()-state.fx.hitAt;if(age<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-12;const a=1-age/300;ctx.save();ctx.globalAlpha=a;rect(px+22,py-19,42,4,C.cyan);rect(px+39,py-34,4,34,C.gold);rect(px+57,py-10,20,4,C.pink);ctx.restore();}const missAge=performance.now()-state.fx.missAt;if(missAge<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-18;ctx.save();ctx.globalAlpha=1-missAge/300;rect(px-42,py-18,31,4,C.pink);rect(px-28,py-32,4,31,C.red);ctx.restore();}}
+    // Positions use the audio playhead in beats, including half-beat notes.
+    function bossNoteX(noteMs,songMs){return W/2+(noteMs-songMs)/BOSS_BEAT_MS*BOSS_BEAT_PIXELS;}
     function drawCenteredSync() {
-      const b=state.boss, cx=W/2, y=305;
-      roundedPanel(cx-174,y,348,170,'rgba(9,14,27,.96)',C.cyan,14);
-      text('SYNC',cx,y+29,20,C.cyan,'center');
-      text(`${b.stagger}/${BOSS_STAGGER_MAX}`,cx+152,y+27,14,C.paper,'right');
-      const notes=Array.from({length:4},(_,i)=>b.notes[(b.index+i)%b.notes.length]);
-      notes.forEach((n,i)=>{
-        const x=cx+(i-(notes.length-1)/2)*68;
-        panel(x-27,y+42,54,54,i===0?'#3c5968':'#182139',i===0?C.cyan:'#485772');
-        text(glyph[n],x,y+81,34,i===0?C.text:C.muted,'center');
-      });
-      const left=cx-130, top=y+123, width=260;
-      rect(left,top,width,5,'#38465a');
-      rect(left+width*(.5-BOSS_WINDOW_MS/(2*b.beatMs)),top-3,width*BOSS_WINDOW_MS/b.beatMs,11,'#688b91');
-      const phase=Math.max(0,Math.min(1,.5-(b.nextBeat-bossSongMs())/(2*b.beatMs)));
-      rect(left+width/2-1,top-7,3,19,C.gold);
-      rect(left+phase*width-3,top-5,6,15,C.cyan);
-      const age=performance.now()-state.fx.hitAt, missAge=performance.now()-state.fx.missAt;
-      if(state.fx.hitAt && age<520)text('+ SYNC',cx,y+153,15,C.cyan,'center');
-      else if(state.fx.missAt && missAge<520)text('OFF BEAT',cx,y+153,15,C.pink,'center');
+      const b=state.boss,cx=W/2,y=305,now=bossSongMs();
+      roundedPanel(cx-260,y,520,170,'rgba(9,14,27,.96)',C.cyan,14);
+      text('BEAT / '+BOSS_BPM+' BPM',cx-238,y+27,14,C.cyan);
+      text(b.stagger+'/'+BOSS_STAGGER_MAX,cx+238,y+27,14,C.paper,'right');
+      roundedShape(240,y+42,90,76,'#263b4b',C.cyan,8);
+      text(glyph[b.notes[b.index]],285,y+84,32,C.text,'center');
+      text('입력',285,y+108,11,C.muted,'center');
+      const left=345,right=722,midY=y+79;
+      ctx.save();ctx.beginPath();ctx.rect(left,y+39,right-left,82);ctx.clip();
+      rect(left,y+42,right-left,76,'#151f32');
+      const windowPx=BOSS_WINDOW_MS/BOSS_BEAT_MS*BOSS_BEAT_PIXELS;
+      rect(cx-windowPx,y+42,windowPx*2,76,'#35535a');
+      const beat=now/BOSS_BEAT_MS;
+      for(let tick=Math.floor(beat-2);tick<=Math.ceil(beat+BOSS_TRAVEL_BEATS+1);tick++){
+        const x=bossNoteX(tick*BOSS_BEAT_MS,now);
+        rect(x,y+45,1,70,'#34465b');
+      }
+      rect(cx-1,y+39,3,82,C.gold);
+      for(let offset=0;offset<BOSS_CHART.length;offset++){
+        const raw=b.index+offset,idx=raw%BOSS_CHART.length;
+        const cycle=b.cycle+Math.floor(raw/BOSS_CHART.length);
+        const noteMs=cycle*BOSS_PHRASE_MS+BOSS_CHART[idx][0]*BOSS_BEAT_MS;
+        if(noteMs-now>BOSS_TRAVEL_BEATS*BOSS_BEAT_MS)break;
+        const x=bossNoteX(noteMs,now);
+        if(x<left-20||x>right+20)continue;
+        roundedShape(x-19,midY-21,38,42,offset===0?'#49716f':'#29364d',offset===0?C.cyan:C.steel,6);
+        text(glyph[b.notes[idx]],x,midY+9,24,offset===0?C.text:C.muted,'center');
+      }
+      ctx.restore();
+      text('금색 중앙선에 맞춰 방향키 입력',cx,y+145,13,C.paper,'center');
+      const age=performance.now()-state.fx.hitAt,missAge=performance.now()-state.fx.missAt;
+      if(state.fx.hitAt&&age<400)text('+ SYNC',cx+237,y+145,12,C.cyan,'right');
+      else if(state.fx.missAt&&missAge<400)text('OFF BEAT',cx+237,y+145,12,C.pink,'right');
     }
     // Each judgement keeps its own lifetime so rapid notes can overlap.
     function drawRhythmEffects(){
