@@ -2,9 +2,15 @@
 
 **OUT OF SYNC** · HTML5 Canvas 추리 리듬 게임
 
-## 실행
+## 게임 실행
 
-저장소 전체를 내려받아 PC 브라우저에서 `index.html`을 열고 `GAME START`를 클릭한다. 이미지와 음악은 `assets` 폴더를 함께 유지해야 한다.
+**게임 파일은 [index.html](./index.html)입니다.** GitHub에서는 HTML 소스가 표시됩니다.
+
+1. GitHub의 **Code → Download ZIP**으로 저장소 전체를 내려받고 압축을 풉니다.
+2. 압축을 푼 폴더의 `index.html`을 PC 브라우저로 열고 **GAME START**를 클릭합니다.
+3. 게임 화면 오른쪽 위의 **전체화면** 버튼 또는 `F`로 전체화면을 전환합니다. `Esc`로 나올 수 있습니다.
+
+이미지와 음악에 필요한 `assets` 폴더를 `index.html`과 함께 유지하세요.
 
 ## 플레이 흐름
 

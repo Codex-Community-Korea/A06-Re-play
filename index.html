@@ -9,9 +9,15 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; background: #100d19; }
     body { display: grid; place-items: center; padding: 18px; color: #edf3ff; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
-    .shell { width: min(1180px, 100%); }
+    .shell { width: min(100%, calc((100vh - 92px) * 1.77778)); }
     .topline { display: flex; justify-content: space-between; align-items: end; margin: 0 0 10px; }
     .brand { color: #8df1d2; font-size: 14px; font-weight: 800; letter-spacing: .17em; }
+    .display-controls { display: flex; align-items: center; gap: 12px; }
+    .fullscreen-button { background: #211b2b; border: 1px solid #716486; border-radius: 6px; padding: 5px 10px; color: #e0cfe1; cursor: pointer; font: inherit; font-size: 12px; }
+    .fullscreen-button:focus-visible { outline: 2px solid #a5e9df; outline-offset: 2px; }
+    html:fullscreen body { padding: 8px; min-height: 100vh; }
+    html:fullscreen .shell { width: min(100%, calc((100vh - 76px) * 1.77778)); }
+    html:fullscreen .frame { box-shadow: none; }
     .sub { color: #7e8bab; font-size: 12px; letter-spacing: .04em; }
     .frame { position: relative; overflow: hidden; border: 2px solid #716486; background: #191522; box-shadow: 0 0 0 5px #211b2b, 0 18px 60px rgba(0,0,0,.55); }
     canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; image-rendering: crisp-edges; background: #191522; }
@@ -21,7 +27,7 @@
 </head>
 <body>
   <main class="shell">
-    <div class="topline"><div class="brand">RE:PLAY // OUT OF SYNC</div><div class="sub">CITY MYSTERY / CASE FILE 01</div></div>
+    <div class="topline"><div class="brand">RE:PLAY // OUT OF SYNC</div><div class="display-controls"><div class="sub">CITY MYSTERY / CASE FILE 01</div><button id="fullscreen" class="fullscreen-button" type="button">전체화면 (F)</button></div></div>
     <div class="frame"><canvas id="game" width="960" height="540" aria-label="OUT OF SYNC playable game"></canvas></div>
     <div class="tip"><kbd>←</kbd><kbd>→</kbd> 이동 · 두 방에서 <kbd>↑</kbd><kbd>↓</kbd> 이동 · 가까이서 <kbd>E</kbd> 조사/대화 · <kbd>Tab</kbd> 단서 보드 · <kbd>P</kbd> 일시정지</div>
   </main>
@@ -32,6 +38,17 @@
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     const W = canvas.width, H = canvas.height, WORLD_W = 2600;
+    const BOSS_GROUND_Y=455;
+    const fullscreenButton=document.getElementById('fullscreen');
+    function toggleFullscreen(){
+      if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
+      else document.documentElement?.requestFullscreen?.().catch(()=>{});
+      fullscreenButton?.blur?.();
+    }
+    fullscreenButton?.addEventListener('click',toggleFullscreen);
+    document.addEventListener?.('fullscreenchange',()=>{
+      if(fullscreenButton)fullscreenButton.textContent=document.fullscreenElement?'전체화면 종료 (F)':'전체화면 (F)';
+    });
     const keys = new Set();
     const arrows = ['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'];
     const glyph = { ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'↓', ArrowRight:'→' };
@@ -526,7 +543,9 @@
       } else advanceBossNote();
     }
     window.addEventListener('keydown',e=>{
-      const k=e.code; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k)) e.preventDefault();
+      const k=e.code;
+      if(k==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();toggleFullscreen();return;}
+      if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k)) e.preventDefault();
       if(state.mode==='bossDown'||state.mode==='bossAwaken')return;
       if(state.mode==='truth'){if(!e.repeat&&['KeyE','Enter','Space'].includes(k))advanceTruthRecord();return;}
       if(state.mode==='roomPowerIntro'){
@@ -617,14 +636,18 @@
       return 1+.12*(1-Math.pow(1-t,3));
     }
     function drawBossEntity(x,groundY,featured=false) {
-      const pulse=1+Math.sin(state.time*3)*.025;
-      ctx.save();
-      ctx.globalAlpha=.22;
-      ctx.fillStyle=C.cyan;
-      ctx.beginPath();
-      ctx.ellipse(x,groundY,51*pulse,9,0,0,Math.PI*2);
-      ctx.fill();
-      ctx.restore();
+      const fallen=(state.mode==='bossDown'||state.bossDefeated||
+        (state.mode==='bossAwaken'&&performance.now()-state.boss.awakenAt<550))&&state.boss.downAt!==null;
+      const fallIndex=fallen?bossFallFrameIndex(performance.now()-state.boss.downAt):0;
+      const widths=[201,296,339,411,436,454],scale=150/(491-27);
+      const shadowX=fallen?x+2: x;
+      const shadowWidth=fallen?widths[fallIndex]*scale*.53:34;
+      // A soft contact shadow stays directly under the feet or the fallen body.
+      ctx.save();ctx.translate(shadowX,groundY-1);ctx.scale(1,.16);
+      const shadow=ctx.createRadialGradient(0,0,3,0,0,shadowWidth);
+      shadow.addColorStop(0,'rgba(7,5,14,.72)');shadow.addColorStop(.65,'rgba(7,5,14,.42)');
+      shadow.addColorStop(1,'rgba(7,5,14,0)');
+      ctx.fillStyle=shadow;ctx.beginPath();ctx.arc(0,0,shadowWidth,0,Math.PI*2);ctx.fill();ctx.restore();
       const waking=state.mode==='bossAwaken';
       if((state.mode==='bossDown'||state.bossDefeated||(waking&&performance.now()-state.boss.awakenAt<550))&&state.boss.downAt!==null){
         const index=bossFallFrameIndex(performance.now()-state.boss.downAt);
@@ -689,7 +712,7 @@
         roundedPanel(742,109,184,29,'rgba(22,18,32,.82)',C.paper,7);
         text('단서 4개 필요',834,129,11,C.paper,'center');
       }
-      if(state.location==='archive')drawBossEntity(778,426,bossView);
+      if(state.location==='archive')drawBossEntity(778,BOSS_GROUND_Y,bossView);
       if(state.mode==='explore')drawInteractionMarkers();
       const walking=state.mode==='explore'&&isWalking(),groundY=state.player.y;
       if(!drawAnimatedSprite(art.detectiveSprite,state.player.x,groundY,bossView?70:60,bossView?150:130,state.player.facing,walking))drawPixelCharacter(state.player.x,groundY-76,state.player.facing,false);
@@ -927,7 +950,7 @@
           const why=e.reason==='key'?'다른 방향키':e.reason==='early'?'너무 빠름':'박자를 놓침';
           text(why+' · 콤보 초기화',0,23,13,C.paper,'center');
         }else{
-          const x=778,y=300, power=e.kind==='down'?3:Math.min(3,1+e.combo/3);
+          const x=778,y=340, power=e.kind==='down'?3:Math.min(3,1+e.combo/3);
           ctx.strokeStyle=e.kind==='down'?C.gold:e.perfect?C.gold:C.cyan;
           ctx.lineWidth=2+fade*3;
           for(let ring=0;ring<2;ring++){
@@ -970,19 +993,60 @@
         ctx.restore();
       }
     }
+    function drawAwakeningFX(){
+      const elapsed=Math.max(0,performance.now()-state.boss.awakenAt);
+      const t=Math.min(1,elapsed/BOSS_AWAKEN_MS),z=bossZoom();
+      const x=W/2+(778-W/2)*z,y=360+(BOSS_GROUND_Y-360)*z;
+      const rise=Math.min(1,Math.max(0,(t-.16)/.58));
+      const energy=Math.sin(Math.PI*Math.min(1,t/.95));
+      ctx.save();
+      // One continuous glow and expanding rings mark the return to battle.
+      const glow=ctx.createRadialGradient(x,y-75,10,x,y-75,170);
+      glow.addColorStop(0,'rgba(236,105,134,'+(.28*energy)+')');
+      glow.addColorStop(1,'rgba(236,105,134,0)');
+      ctx.fillStyle=glow;ctx.fillRect(x-170,y-245,340,340);
+      if(!reducedLightMotion){
+        for(let i=0;i<3;i++){
+          const p=Math.max(0,Math.min(1,(t-i*.10)/.68));
+          if(p<=0||p>=1)continue;
+          ctx.globalAlpha=(1-p)*.8;ctx.strokeStyle=i===1?C.gold:C.red;ctx.lineWidth=3-p*2;
+          ctx.beginPath();ctx.ellipse(x,y-2,18+p*105,3+p*13,0,0,Math.PI*2);ctx.stroke();
+        }
+        for(let i=0;i<28;i++){
+          const p=(t*1.45+i*.037)%1,angle=i*2.399;
+          const px=x+Math.cos(angle)*(14+p*76),py=y-12-p*(65+(i%5)*23);
+          ctx.globalAlpha=(1-p)*energy;ctx.strokeStyle=i%3?C.pink:C.gold;
+          ctx.lineWidth=i%3?2:3;ctx.beginPath();ctx.moveTo(px,py);
+          ctx.lineTo(px-Math.cos(angle)*7,py+10);ctx.stroke();
+        }
+        const sweep=Math.max(0,Math.min(1,(t-.28)/.55));
+        if(sweep>0&&sweep<1){
+          ctx.globalAlpha=Math.sin(sweep*Math.PI)*.42;
+          const sx=-160+sweep*(W+320);
+          ctx.fillStyle=C.pink;ctx.beginPath();ctx.moveTo(sx,0);
+          ctx.lineTo(sx+20,0);ctx.lineTo(sx-110,H);ctx.lineTo(sx-135,H);ctx.closePath();ctx.fill();
+        }
+      }
+      ctx.globalAlpha=1;ctx.restore();
+    }
     function drawBoss(){
       drawWorld();
       const b=state.boss;
       if(state.mode==='bossDown'){drawBossFeedback();return;}
       if(state.mode==='bossAwaken'){
-        rect(0,0,W,H,'rgba(70,12,31,.28)');
-        roundedPanel(246,186,468,124,'rgba(35,12,27,.95)',C.red,14);
-        text('PHASE 02 / AWAKENED',480,218,15,C.red,'center');
-        text('“아직 끝나지 않았어!”',480,257,27,C.paper,'center');
-        text('보스가 분노하며 다시 일어선다',480,289,14,C.pink,'center');
+        drawAwakeningFX();
+        const t=Math.min(1,Math.max(0,(performance.now()-b.awakenAt)/BOSS_AWAKEN_MS));
+        const scale=reducedLightMotion?1:1+.08*Math.exp(-t*14);
+        ctx.save();ctx.translate(420,243);ctx.scale(scale,scale);
+        roundedPanel(-218,-62,436,124,'rgba(35,12,27,.95)',C.red,14);
+        rect(-190,-45,380,2,C.gold);
+        text('PHASE 02 / AWAKENED',0,-21,15,C.red,'center');
+        text('“아직 끝나지 않았어!”',0,16,27,C.paper,'center');
+        text('보스가 분노하며 다시 일어선다',0,44,14,C.pink,'center');
+        ctx.restore();
         return;
       }
-      const z=bossZoom(),bossX=W/2+(778-W/2)*z,bossTop=360+(426-150-360)*z;
+      const z=bossZoom(),bossX=W/2+(778-W/2)*z,bossTop=360+(BOSS_GROUND_Y-150-360)*z;
       drawEnemyBar(bossX,bossTop-15,Math.max(0,bossStaggerMax()-b.stagger),bossStaggerMax(),b.phase===2?'RAGE / DESYNC':'THE DESYNC',b.phase===2?C.red:C.cyan);
       drawCenteredSync();
       panel(24,136,210,64,'rgba(11,16,29,.86)','#3e7390');
