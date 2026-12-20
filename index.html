@@ -38,28 +38,32 @@
     const C = { ink:'#100d19', panel:'#211b2d', panel2:'#756987', cyan:'#a5e9df', pink:'#db9bc5', gold:'#e7c99e', paper:'#e0cfe1', text:'#f3eafa', muted:'#b4a7c1', floor:'#393147', blue:'#8e88c5', red:'#ec829f', steel:'#877b9a' };
     const state = {
       mode:'title', resumeMode:'explore', time:0, last:0, camera:0, runStartedAt:0, endReason:'',
-      player:{x:160,y:382,hp:5,maxHp:5,facing:1}, clues:new Set(),
+      player:{x:160,y:382,hp:10,maxHp:10,facing:1,invulnerableUntil:0}, clues:new Set(),
       enemyDefeated:false, bossDefeated:false, dialogue:null, dialogueIndex:0,
       toast:'', toastUntil:0, puzzle:{input:'',solved:false,answer:'2210'},
       combat:{pattern:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],index:0,enemyHp:5,enemyMax:5,nextAt:0,flash:''},
-      boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:660,hit:0,miss:0,flash:''},
+      boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:950,hit:0,miss:0,flash:''},
       fx:{hitAt:0,missAt:0,pulse:0,shake:0}, audio:null
     };
-    const art={city:new Image(),cityFar:new Image(),roomDay:new Image(),roomNight:new Image(),doyunPortrait:new Image(),harinPortrait:new Image()};
+    const art={city:new Image(),cityFar:new Image(),roomDay:new Image(),roomNight:new Image(),doyunPortrait:new Image(),harinPortrait:new Image(),doyunSprite:new Image(),harinSprite:new Image(),detectiveSprite:new Image(),echoSprite:new Image()};
     art.city.src='assets/reference-art/moonlit-detective-city.png';
     art.cityFar.src='assets/reference-art/moonlit-alley-extension.png';
     art.roomDay.src='assets/reference-art/doyun-room.png';
     art.roomNight.src='assets/reference-art/harin-room.png';
     art.doyunPortrait.src='assets/reference-art/doyun-portrait.png';
     art.harinPortrait.src='assets/reference-art/harin-portrait.png';
+    art.doyunSprite.src='assets/reference-art/doyun-sprite.png';
+    art.harinSprite.src='assets/reference-art/harin-sprite.png';
+    art.detectiveSprite.src='assets/reference-art/detective-sprite.png';
+    art.echoSprite.src='assets/reference-art/memory-echo.png';
 
     function resetGame() {
       state.mode='explore'; state.resumeMode='explore'; state.time=0; state.last=performance.now(); state.camera=0; state.runStartedAt=performance.now(); state.endReason='';
-      state.player={x:160,y:382,hp:5,maxHp:5,facing:1}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
+      state.player={x:160,y:382,hp:10,maxHp:10,facing:1,invulnerableUntil:0}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
       state.puzzle={input:'',solved:false,answer:'2210'};
       state.combat={pattern:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],index:0,enemyHp:5,enemyMax:5,nextAt:performance.now()+1300,flash:''};
-      state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1200,beatMs:660,hit:0,miss:0,flash:''};
+      state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1500,beatMs:950,hit:0,miss:0,flash:''};
       state.fx={hitAt:0,missAt:0,pulse:0,shake:0}; ensureAudio(); beep(220, .05, 'sine');
     }
     function setMode(mode) { state.mode=mode; state.last=performance.now(); }
@@ -81,16 +85,16 @@
       ];
       let best=null, dist=Infinity; for(const o of objects){const d=Math.abs(p-o.x);if(d<dist&&d<88){best=o;dist=d;}} return best;
     }
-    function takeDamage(){ state.player.hp--; state.fx.missAt=performance.now(); state.fx.shake=.65; beep(110,.08,'sawtooth'); if(state.player.hp<=0){state.endReason='기억의 잔상에 의해 사건 기록이 끊겼다.';setMode('gameover');} }
+    function takeDamage(){const now=performance.now();if(now<state.player.invulnerableUntil)return;state.player.invulnerableUntil=now+1500;state.player.hp--;state.fx.missAt=now;state.fx.shake=.65;beep(110,.08,'sawtooth');if(state.player.hp<=0){state.endReason='기억의 잔상에 의해 사건 기록이 끊겼다.';setMode('gameover');}}
     function handleCombatKey(k){
       if(!arrows.includes(k)) return; const c=state.combat, expected=c.pattern[c.index];
-      if(k===expected){c.enemyHp--;c.index++;c.flash='HIT';state.fx.hitAt=performance.now();state.fx.pulse=1;c.nextAt=performance.now()+850;beep(620,.07,'square');if(c.enemyHp<=0){state.enemyDefeated=true;say('전투 종료',['기억의 잔상은 깨진 라디오 소리처럼 흩어졌다.','주머니 속에 보스의 박자와 같은 금속 조각이 남았다.'],()=>{toast('기록실로 향하자. 오른쪽 끝의 문이다.',2400);});}}
-      else {c.flash='MISS';takeDamage();c.nextAt=performance.now()+650;}
+      if(k===expected){c.enemyHp--;c.index++;c.flash='HIT';state.fx.hitAt=performance.now();state.fx.pulse=1;c.nextAt=performance.now()+1050;beep(620,.07,'square');if(c.enemyHp<=0){state.enemyDefeated=true;state.player.hp=Math.min(state.player.maxHp,state.player.hp+2);say('전투 종료',['기억의 잔상은 깨진 라디오 소리처럼 흩어졌다.','주머니 속에 보스의 박자와 같은 금속 조각이 남았다.'],()=>{toast('기록실로 향하자. 오른쪽 끝의 문이다.',2400);});}}
+      else {c.flash='MISS';takeDamage();c.nextAt=performance.now()+1100;}
     }
     function handleBossKey(k){
       if(!arrows.includes(k)) return; const b=state.boss, now=performance.now(), expected=b.notes[b.index];
-      if(k===expected&&Math.abs(now-b.nextBeat)<390){b.hit++;b.index++;b.flash='SYNC';state.fx.hitAt=performance.now();state.fx.pulse=1;b.nextBeat+=b.beatMs;beep(720+b.hit*16,.07,'square');if(b.index>=b.notes.length){state.bossDefeated=true;state.endReason='서로 다른 기억 사이에서 진실의 박자를 찾아냈다.';setMode('ending');beep(880,.25,'sine');}}
-      else {b.miss++;b.flash='OFF BEAT';takeDamage();b.nextBeat=Math.max(now+340,b.nextBeat+b.beatMs);}
+      if(k===expected&&Math.abs(now-b.nextBeat)<560){b.hit++;b.index++;b.flash='SYNC';state.fx.hitAt=performance.now();state.fx.pulse=1;b.nextBeat+=b.beatMs;beep(720+b.hit*16,.07,'square');if(b.index>=b.notes.length){state.bossDefeated=true;state.endReason='서로 다른 기억 사이에서 진실의 박자를 찾아냈다.';setMode('ending');beep(880,.25,'sine');}}
+      else {b.miss++;b.flash='OFF BEAT';takeDamage();b.nextBeat=Math.max(now+650,b.nextBeat+b.beatMs);}
     }
     function handlePuzzleKey(k){
       if(/^Digit[0-9]$/.test(k)){const digit=k.slice(-1);state.puzzle.input+=digit;if(!state.puzzle.answer.startsWith(state.puzzle.input)){state.puzzle.input='';toast('기록이 맞지 않는다. 다시 맞춰보자.',1200);beep(120,.08,'sawtooth');}else if(state.puzzle.input===state.puzzle.answer){state.puzzle.solved=true;toast('잠금 해제. 기록실 안쪽에서 이상한 박자가 들린다.',2500);beep(660,.1,'triangle');setMode('explore');}}
@@ -110,9 +114,9 @@
 
     function update(dt,now){
       state.time+=dt; state.fx.shake=Math.max(0,state.fx.shake-dt*2.4); state.fx.pulse=Math.max(0,state.fx.pulse-dt*2.6);
-      if(state.mode==='explore'){const speed=190*dt;if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}state.player.x=Math.max(80,Math.min(WORLD_W-90,state.player.x));if(!state.enemyDefeated&&state.player.x>1510){state.player.x=1510;setMode('combat');state.combat.nextAt=now+900;}if(state.enemyDefeated&&state.puzzle.solved&&state.player.x>2250&&!state.bossDefeated){setMode('boss');state.boss.nextBeat=now+1200;}}
-      if(state.mode==='combat'&&now>state.combat.nextAt&&state.combat.enemyHp>0){state.combat.flash='';takeDamage();state.combat.index=(state.combat.index+1)%state.combat.pattern.length;state.combat.nextAt=now+950;}
-      if(state.mode==='boss'&&now>state.boss.nextBeat+390&&state.boss.index<state.boss.notes.length){state.boss.flash='MISS';state.boss.miss++;takeDamage();state.boss.index++;state.boss.nextBeat+=state.boss.beatMs;if(state.boss.index>=state.boss.notes.length)setMode('gameover');}
+      if(state.mode==='explore'){const speed=190*dt;if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}state.player.x=Math.max(80,Math.min(WORLD_W-90,state.player.x));if(!state.enemyDefeated&&state.player.x>1510){state.player.x=1510;setMode('combat');state.combat.nextAt=now+1700;}if(state.enemyDefeated&&state.puzzle.solved&&state.player.x>2250&&!state.bossDefeated){setMode('boss');state.boss.nextBeat=now+1700;}}
+      if(state.mode==='combat'&&now>state.combat.nextAt&&state.combat.enemyHp>0){state.combat.flash='';takeDamage();state.combat.index=(state.combat.index+1)%state.combat.pattern.length;state.combat.nextAt=now+1450;}
+      if(state.mode==='boss'&&now>state.boss.nextBeat+650&&state.boss.index<state.boss.notes.length){state.boss.flash='MISS';state.boss.miss++;takeDamage();state.boss.index++;state.boss.nextBeat+=state.boss.beatMs;if(state.boss.index>=state.boss.notes.length){state.boss.index=0;state.boss.nextBeat=now+1100;toast('박자가 다시 돌아온다. 노트를 보고 계속 맞춰보자.',1900);}}
       if(state.mode==='explore')state.camera=Math.max(0,Math.min(WORLD_W-W,state.player.x-310));
     }
 
@@ -139,8 +143,9 @@
       else{rect(-2,-5,8,3,'#926d7a');rect(-15,20,30,7,'#d7c4d4');rect(-2,22,4,4,C.pink);}
       rect(-17,52,13,19,'#17131f');rect(4,52,13,19,'#17131f');rect(-14,54,8,15,'#343047');rect(6,54,8,15,'#343047');rect(-20,70,15,6,'#17131f');rect(5,70,15,6,'#17131f');ctx.restore();
     }
-    function drawPixelEnemy(x,y){const pulse=1+Math.sin(state.time*5)*.04;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.25;rect(-35,69,70,7,C.pink);ctx.globalAlpha=1;rect(-28,-6,56,66,'#12172b');rect(-23,-1,46,55,'#5d658a');rect(-17,7,34,29,'#a1a8c9');rect(-11,13,7,7,C.pink);rect(6,13,7,7,C.cyan);rect(-31,10,8,34,C.pink);rect(23,10,8,34,C.cyan);rect(-17,44,34,7,'#8a6591');rect(-25,54,17,18,'#363d60');rect(8,54,17,18,'#363d60');ctx.restore();}
-    function drawBossEntity(x,y){const pulse=1+Math.sin(state.time*3)*.06;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.16;rect(-74,-22,148,118,C.cyan);ctx.globalAlpha=1;rect(-48,0,96,82,'#0b1225');rect(-38,8,76,62,'#35456b');rect(-28,-17,56,28,'#596e9a');rect(-23,20,15,13,C.pink);rect(8,20,15,13,C.cyan);rect(-38,43,76,8,'#9a79b5');rect(-64,14,22,11,C.pink);rect(42,14,22,11,C.cyan);rect(-41,74,25,13,'#263555');rect(16,74,25,13,'#263555');ctx.restore();}
+    function drawArtSprite(image,x,groundY,width,height,flip=1,alpha=1){if(!image.complete||!image.naturalWidth)return false;ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,0);ctx.scale(flip,1);ctx.drawImage(image,-width/2,groundY-height,width,height);ctx.restore();return true;}
+    function drawPixelEnemy(x,y){const pulse=1+Math.sin(state.time*5)*.04;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.3;rect(-38,69,76,7,C.pink);ctx.restore();if(!drawArtSprite(art.echoSprite,x,y+75,58,112))drawTwinCharacter(x,y,-1,true);}
+    function drawBossEntity(x,y){const pulse=1+Math.sin(state.time*3)*.035;ctx.save();ctx.globalAlpha=.18;ctx.translate(x,y);ctx.scale(pulse,1);rect(-83,-125,166,140,C.cyan);ctx.restore();if(!drawArtSprite(art.echoSprite,x,y+94,92,150,.92,.95)){ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);rect(-48,0,96,82,'#0b1225');rect(-38,8,76,62,'#35456b');rect(-28,-17,56,28,'#596e9a');rect(-23,20,15,13,C.pink);rect(8,20,15,13,C.cyan);rect(-38,43,76,8,'#9a79b5');ctx.restore();}}
 
     function drawBackground(cam){
       const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#19152a');sky.addColorStop(.52,'#302844');sky.addColorStop(1,'#171520');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
@@ -176,16 +181,16 @@
       if(art.roomNight.complete&&art.roomNight.naturalWidth)ctx.drawImage(art.roomNight,1800,76,600,339);
       // desk and evidence props
       rect(350,340,95,58,'#654b4f');rect(338,396,12,40,'#3a2b3a');rect(426,396,12,40,'#3a2b3a');rect(368,323,54,18,'#8d6d63');rect(389,306,18,18,C.gold);rect(375,354,18,5,C.cyan);rect(404,354,24,5,C.pink);
-      drawTwinCharacter(720,345,false);drawTwinCharacter(1030,345,true);rect(698,314,47,5,'#d1bfd8');rect(1007,314,47,5,C.pink);
+      if(!drawArtSprite(art.doyunSprite,720,414,48,116))drawTwinCharacter(720,345,false);if(!drawArtSprite(art.harinSprite,1030,414,52,116))drawTwinCharacter(1030,345,true);rect(698,314,47,5,'#d1bfd8');rect(1007,314,47,5,C.pink);
       rect(1255,338,53,43,'#515b72');rect(1262,346,39,14,'#101726');rect(1268,366,7,7,C.pink);rect(1280,366,7,7,C.cyan);rect(1292,366,7,7,C.gold);
       if(!state.enemyDefeated){rect(1460,254,105,12,'#303b5a');drawPixelEnemy(1580,330);}else{rect(1545,403,74,7,'#57637e');}
       rect(1870,156,180,260,'#152035');rect(1900,180,120,236,'#394863');rect(1922,206,75,90,'#182238');rect(1912,318,96,12,C.gold);rect(1942,344,9,18,C.gold);rect(2058,214,58,140,'#202c48');rect(2070,232,34,10,C.pink);rect(2070,255,34,10,C.cyan);
       if(state.puzzle.solved){rect(2148,118,218,296,'#0d1321');for(let i=0;i<5;i++)rect(2170+i*36,168,18,205,i%2?C.cyan:'#31425d');}
-      if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(2250,305);drawPixelCharacter(state.player.x,state.player.y,state.player.facing,false);ctx.restore();drawWorldLabels(cam);drawHUD();
+      if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(2250,305);if(!drawArtSprite(art.detectiveSprite,state.player.x,state.player.y+32,62,126,state.player.facing))drawPixelCharacter(state.player.x,state.player.y,state.player.facing,false);ctx.restore();drawWorldLabels(cam);drawHUD();
     }
     function drawWorldLabels(cam){const labels=[['도윤의 사무소',160,105],['책상 / 22:10',345,290],['도윤 · 낮',690,290],['하린 · 밤',995,290],['라디오',1248,290],['기록실',1910,138]];for(const [s,x,y] of labels)text(s,x-cam,y,12,C.muted);const near=state.mode==='explore'&&nearestObject();if(near){panel(near.x-cam-76,248,152,28,'#211b2d',C.paper);text('E  '+near.label,near.x-cam,267,11,C.gold,'center');}}
     function drawHUD(){
-      panel(18,16,304,67,'rgba(11,16,29,.94)',C.paper);rect(30,28,5,31,C.cyan);text('CASE 01 / THE STOPPED CLOCK',46,38,12,C.cyan);text(`단서 ${state.clues.size}/4`,46,61,13,C.text);for(let i=0;i<4;i++)rect(112+i*15,53,10,10,i<state.clues.size?C.gold:'#343d55');text('HP',190,61,11,C.muted);for(let i=0;i<state.player.maxHp;i++)rect(218+i*17,53,12,9,i<state.player.hp?C.pink:'#3a4054');panel(748,16,194,38,'rgba(11,16,29,.82)',C.paper);text(state.mode==='boss'?'RECORD ROOM / SYNC':'NIGHT SHIFT / 22:10',845,40,11,state.mode==='boss'?C.cyan:C.muted,'center');if(state.toast&&performance.now()<state.toastUntil){panel(250,478,460,36,'#111a2c',C.paper);text(state.toast,480,501,13,C.text,'center');}
+      panel(18,16,386,67,'rgba(11,16,29,.94)',C.paper);rect(30,28,5,31,C.cyan);text('CASE 01 / THE STOPPED CLOCK',46,38,12,C.cyan);text(`단서 ${state.clues.size}/4`,46,61,13,C.text);for(let i=0;i<4;i++)rect(112+i*15,53,10,10,i<state.clues.size?C.gold:'#343d55');text('HP',190,61,11,C.muted);for(let i=0;i<state.player.maxHp;i++)rect(218+i*14,53,10,9,i<state.player.hp?C.pink:'#3a4054');panel(748,16,194,38,'rgba(11,16,29,.82)',C.paper);text(state.mode==='boss'?'RECORD ROOM / SYNC':'NIGHT SHIFT / 22:10',845,40,11,state.mode==='boss'?C.cyan:C.muted,'center');if(state.toast&&performance.now()<state.toastUntil){panel(250,478,460,36,'#111a2c',C.paper);text(state.toast,480,501,13,C.text,'center');}
     }
     function drawTitle(){
       rect(0,0,W,H,'#171321');if(art.city.complete&&art.city.naturalWidth){ctx.drawImage(art.city,0,0,W,H);rect(0,0,W,H,'rgba(16,12,24,.36)');}
@@ -214,7 +219,7 @@
     function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
     function drawBeatPrompt(label,sequence,accent,progress){const px=Math.max(112,Math.min(W-112,state.player.x-state.camera));const py=state.player.y-126,width=sequence.length*42+28;panel(px-width/2,py-34,width,72,'rgba(9,14,27,.96)',C.paper);rect(px-width/2+10,py-25,3,53,accent);text(label,px,py-12,10,accent,'center');sequence.forEach((n,i)=>drawArrowChip(px+(i-(sequence.length-1)/2)*42,py+14,glyph[n],i===0,accent));rect(px-1,py+39,2,18,accent);rect(px-5,py+56,10,3,accent);if(progress)text(progress,px+width/2-10,py-12,10,C.muted,'right');
       // A moving beat marker makes the rhythm window readable before the input.
-      const beatWidth=116,beatLeft=px-beatWidth/2,beatTop=py+46,beatMs=label==='SYNC'?state.boss.beatMs:850,next=label==='SYNC'?state.boss.nextBeat:state.combat.nextAt,remaining=next-performance.now(),phase=Math.max(0,Math.min(1,1-remaining/beatMs));rect(beatLeft,beatTop,beatWidth,3,'#51465c');rect(beatLeft+beatWidth*.38,beatTop-2,beatWidth*.24,7,'#85778e');rect(beatLeft+phase*beatWidth-2,beatTop-5,4,9,accent);
+      const beatWidth=116,beatLeft=px-beatWidth/2,beatTop=py+46,beatMs=label==='SYNC'?state.boss.beatMs:1050,next=label==='SYNC'?state.boss.nextBeat:state.combat.nextAt,remaining=next-performance.now(),phase=Math.max(0,Math.min(1,1-remaining/beatMs));rect(beatLeft,beatTop,beatWidth,3,'#51465c');rect(beatLeft+beatWidth*.38,beatTop-2,beatWidth*.24,7,'#85778e');rect(beatLeft+phase*beatWidth-2,beatTop-5,4,9,accent);
       if(state.fx.hitAt&&performance.now()-state.fx.hitAt<520){const a=1-(performance.now()-state.fx.hitAt)/520;ctx.globalAlpha=a;text(label==='SYNC'?'+ SYNC':'+1',px+58,py-52,17,C.cyan,'center');ctx.globalAlpha=1;}if(state.fx.missAt&&performance.now()-state.fx.missAt<520){const a=1-(performance.now()-state.fx.missAt)/520;ctx.globalAlpha=a;text('OFF BEAT',px+58,py-52,14,C.pink,'center');ctx.globalAlpha=1;}}
     function drawEnemyBar(x,y,hp,maxHp,name,accent){const xx=Math.max(72,Math.min(W-72,x));panel(xx-65,y-22,130,34,'rgba(9,14,27,.92)',accent);text(name,xx,y-7,10,accent,'center');rect(xx-48,y+1,96,6,'#2b334c');rect(xx-48,y+1,96*(hp/maxHp),6,accent);}
     function drawHitFX(){const age=performance.now()-state.fx.hitAt;if(age<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-12;const a=1-age/300;ctx.save();ctx.globalAlpha=a;rect(px+22,py-19,42,4,C.cyan);rect(px+39,py-34,4,34,C.gold);rect(px+57,py-10,20,4,C.pink);ctx.restore();}const missAge=performance.now()-state.fx.missAt;if(missAge<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-18;ctx.save();ctx.globalAlpha=1-missAge/300;rect(px-42,py-18,31,4,C.pink);rect(px-28,py-32,4,31,C.red);ctx.restore();}}
