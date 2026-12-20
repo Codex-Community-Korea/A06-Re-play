@@ -84,6 +84,7 @@
     let bossSuspendedAt=null;
     function setMode(mode) {
       const now=performance.now();
+      if(mode==='boss' && !['boss','pause','evidence'].includes(state.mode)) state.boss.cameraStart=now;
       if(state.mode==='boss'&&['pause','evidence'].includes(mode))bossSuspendedAt=now;
       if(mode==='boss'&&bossSuspendedAt!==null){
         state.boss.nextBeat+=now-bossSuspendedAt;
@@ -365,7 +366,12 @@
       if(walking){const frameIndex=Math.floor(state.time*6+phase)%art.walkFrames.length,frame=art.walkFrames[frameIndex];if(!frame?.complete||!frame.naturalWidth)return false;const lift=[0,.5,0,-.5,0,.5,0,-.5][frameIndex];ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#0b0a13';ctx.beginPath();ctx.ellipse(x,groundY-1,width*.34,4,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.translate(x,groundY-lift);ctx.scale(flip,1);ctx.drawImage(frame,-width/2,-height,width,height);ctx.restore();return true;}
       if(!image.complete||!image.naturalWidth)return false;const idleBob=Math.sin(state.time*2.1+phase)*.55;ctx.save();ctx.translate(x,0);ctx.scale(flip,1);ctx.drawImage(image,-width/2,groundY-height-idleBob,width,height);ctx.restore();return true;
     }
-    function drawBossEntity(x,groundY) {
+    function bossZoom() {
+      const elapsed=Math.max(0,performance.now()-(state.boss.cameraStart??0));
+      const t=Math.min(1,elapsed/850);
+      return 1+.12*(1-Math.pow(1-t,3));
+    }
+    function drawBossEntity(x,groundY,featured=false) {
       const pulse=1+Math.sin(state.time*3)*.025;
       ctx.save();
       ctx.globalAlpha=.22;
@@ -374,9 +380,14 @@
       ctx.ellipse(x,groundY,51*pulse,9,0,0,Math.PI*2);
       ctx.fill();
       ctx.restore();
-      drawArtSprite(art.bossSprite,x,groundY,60,130,-1);
+      drawArtSprite(art.bossSprite,x,groundY,featured?72:60,featured?156:130,-1);
     }
     function drawLocationScene(){
+      const bossView=state.mode==='boss'||(['pause','evidence'].includes(state.mode)&&state.resumeMode==='boss');
+      const zoom=bossView?bossZoom():1;
+      if(bossView) {
+        ctx.save();ctx.translate(W/2,360);ctx.scale(zoom,zoom);ctx.translate(-W/2,-360);
+      }
       const scenes={alley:art.city,apartmentExterior:art.outsideBg,corridor:art.corridorBg,doyunRoom:art.roomDay,harinRoom:art.roomNight,archiveHall:art.hallBg,archive:art.archiveBg};
       const bg=scenes[state.location];
       if(bg?.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);else{rect(0,0,W,H,'#252137');for(let y=0;y<H;y+=6)rect(0,y,W,1,'rgba(218,196,226,.035)');}
@@ -409,11 +420,12 @@
         roundedPanel(742,109,184,29,'rgba(22,18,32,.82)',C.paper,7);
         text('단서 4개 필요',834,129,11,C.paper,'center');
       }
-      if(state.location==='archive'&&!state.bossDefeated)drawBossEntity(778,426);
+      if(state.location==='archive'&&!state.bossDefeated)drawBossEntity(778,426,bossView);
       if(state.mode==='explore')drawInteractionMarkers();
       const walking=state.mode==='explore'&&(keys.has('ArrowLeft')||keys.has('ArrowRight')||keys.has('ArrowUp')||keys.has('ArrowDown')),groundY=state.player.y;
-      if(!drawAnimatedSprite(art.detectiveSprite,state.player.x,groundY,60,130,state.player.facing,walking))drawPixelCharacter(state.player.x,groundY-76,state.player.facing,false);
+      if(!drawAnimatedSprite(art.detectiveSprite,state.player.x,groundY,bossView?70:60,bossView?150:130,state.player.facing,walking))drawPixelCharacter(state.player.x,groundY-76,state.player.facing,false);
       if(state.mode==='explore'){const focus=nearestObject();if(focus)drawFocusedObject(focus);}
+      if(bossView)ctx.restore();
       drawLocationLabels();drawHUD();if(state.mode==='explore'){drawTutorialGuide();if(state.location==='alley'&&state.clues.size===0)drawGameplayControls();}
     }
     function drawInteractionMarkers() {
@@ -519,7 +531,38 @@
       if(state.fx.hitAt&&performance.now()-state.fx.hitAt<520){const a=1-(performance.now()-state.fx.hitAt)/520;ctx.globalAlpha=a;text(label==='SYNC'?'+ SYNC':'+1',px+58,py-52,17,C.cyan,'center');ctx.globalAlpha=1;}if(state.fx.missAt&&performance.now()-state.fx.missAt<520){const a=1-(performance.now()-state.fx.missAt)/520;ctx.globalAlpha=a;text('OFF BEAT',px+58,py-52,14,C.pink,'center');ctx.globalAlpha=1;}}
     function drawEnemyBar(x,y,hp,maxHp,name,accent){const xx=Math.max(72,Math.min(W-72,x));panel(xx-65,y-22,130,34,'rgba(9,14,27,.92)',accent);text(name,xx,y-7,10,accent,'center');rect(xx-48,y+1,96,6,'#2b334c');rect(xx-48,y+1,96*(hp/maxHp),6,accent);}
     function drawHitFX(){const age=performance.now()-state.fx.hitAt;if(age<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-12;const a=1-age/300;ctx.save();ctx.globalAlpha=a;rect(px+22,py-19,42,4,C.cyan);rect(px+39,py-34,4,34,C.gold);rect(px+57,py-10,20,4,C.pink);ctx.restore();}const missAge=performance.now()-state.fx.missAt;if(missAge<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-18;ctx.save();ctx.globalAlpha=1-missAge/300;rect(px-42,py-18,31,4,C.pink);rect(px-28,py-32,4,31,C.red);ctx.restore();}}
-    function drawBoss(){drawWorld();const b=state.boss;drawEnemyBar(778,268,Math.max(0,b.notes.length-b.index),b.notes.length,'THE DESYNC',C.cyan);drawBeatPrompt('SYNC',b.notes.slice(b.index,b.index+4),C.cyan,`${b.hit}/10`);drawHitFX();panel(24,136,210,42,'rgba(11,16,29,.86)','#3e7390');text('BOSS RHYTHM FIELD',36,154,11,C.cyan);text('첫 방향키가 박자에 맞는 노트',36,170,10,C.muted,'left');text(`SYNC ${b.hit}/10`,W-24,104,12,C.cyan,'right');text(`MISS ${b.miss}`,W-24,124,11,C.pink,'right');if(b.flash)text(b.flash,778,240,13,b.flash==='SYNC'?C.cyan:C.pink,'center');}
+    function drawCenteredSync() {
+      const b=state.boss, cx=W/2, y=305;
+      roundedPanel(cx-174,y,348,170,'rgba(9,14,27,.96)',C.cyan,14);
+      text('SYNC',cx,y+29,20,C.cyan,'center');
+      text(`${b.hit}/10`,cx+152,y+27,14,C.paper,'right');
+      const notes=b.notes.slice(b.index,b.index+4);
+      notes.forEach((n,i)=>{
+        const x=cx+(i-(notes.length-1)/2)*68;
+        panel(x-27,y+42,54,54,i===0?'#3c5968':'#182139',i===0?C.cyan:'#485772');
+        text(glyph[n],x,y+81,34,i===0?C.text:C.muted,'center');
+      });
+      const left=cx-130, top=y+123, width=260;
+      rect(left,top,width,5,'#38465a');
+      rect(left+width*.40,top-3,width*.20,11,'#688b91');
+      const phase=Math.max(0,Math.min(1,1-(b.nextBeat-performance.now())/b.beatMs));
+      rect(left+phase*width-3,top-5,6,15,C.cyan);
+      const age=performance.now()-state.fx.hitAt, missAge=performance.now()-state.fx.missAt;
+      if(state.fx.hitAt && age<520)text('+ SYNC',cx,y+153,15,C.cyan,'center');
+      else if(state.fx.missAt && missAge<520)text('OFF BEAT',cx,y+153,15,C.pink,'center');
+    }
+    function drawBoss(){
+      drawWorld();
+      const b=state.boss, z=bossZoom(), bossX=W/2+(778-W/2)*z;
+      const bossTop=360+(426-156-360)*z;
+      drawEnemyBar(bossX,bossTop-15,Math.max(0,b.notes.length-b.index),b.notes.length,'THE DESYNC',C.cyan);
+      drawCenteredSync();
+      panel(24,136,210,42,'rgba(11,16,29,.86)','#3e7390');
+      text('BOSS RHYTHM FIELD',36,154,11,C.cyan);
+      text('첫 방향키가 박자에 맞는 노트',36,170,10,C.muted,'left');
+      text(`MISS ${b.miss}`,W-24,104,12,C.pink,'right');
+      if(b.flash)text(b.flash,bossX,bossTop-47,13,b.flash==='SYNC'?C.cyan:C.pink,'center');
+    }
     function drawPause(){if(state.resumeMode==='dialogue')drawDialogue();else if(state.resumeMode==='boss')drawBoss();else drawWorld();rect(0,0,W,H,'rgba(5,8,15,.55)');panel(300,172,360,186,'#121c30',C.paper);text('PAUSED',480,230,32,C.paper,'center');text('P를 눌러 계속하기',480,274,15,C.cyan,'center');text('시연 중 잠깐 멈출 수 있습니다.',480,315,12,C.muted,'center');}
     function drawEvidence(){
       if(state.resumeMode==='dialogue')drawDialogue();else if(state.resumeMode==='boss')drawBoss();else drawWorld();

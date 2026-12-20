@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(
 let source=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
 const marker='    requestAnimationFrame(loop);\n  })();';
 assert(source.includes(marker),'Game entry point missing');
-source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame};\n'+marker);
+source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom};\n'+marker);
 let clock=1000;
 const events={};
 const gradient={addColorStop(){}};
@@ -68,6 +68,9 @@ at(145,410);assert.equal(g.nearestObject().label,'계단으로 8층 올라가기
 key('KeyE');transition();assert.equal(s.location,'archiveHall');
 interact(850,405);transition();assert.equal(s.location,'archive');assert.equal(s.mode,'dialogue');
 dialogue();assert.equal(s.mode,'boss');g.render();
+assert.equal(g.bossZoom(),1);
+clock+=850;
+assert.ok(Math.abs(g.bossZoom()-1.12)<.0001,'Boss camera should finish its zoom');
 key('KeyP');assert.equal(s.mode,'pause');clock+=5000;key('KeyP');assert.equal(s.mode,'boss');
 for(let i=0;i<10;i++){clock=s.boss.nextBeat;key(s.boss.notes[s.boss.index]);}
 assert.equal(s.mode,'ending');assert(s.bossDefeated);g.render();
