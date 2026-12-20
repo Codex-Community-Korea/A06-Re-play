@@ -73,24 +73,25 @@ const beat=.5, bar=2;
 for(let b=0;b<12;b++) {
   const chord=chords[b%4], start=b*bar;
   chord.forEach((n,k)=>synth(start,2.15,n,.035,[-.65,-.2,.25,.65][k],'pad'));
-  if(b<4) {
+  if(b===0) {
     // Low, slowly beating tones and isolated echoes establish the mystery.
     synth(start,2.1, chord[0]-12,.055,0,'pad');
     synth(start,2.1, chord[0]-11,.018,-.4,'pad');
-    if(b===1 || b===3) synth(start+.65,.95, b===1 ? 77 : 73,.055,-.35,'pluck');
+    synth(start+.65,.95,77,.055,-.35,'pluck');
+    synth(start+1.25,.65,73,.045,.35,'pluck');
   }
-  if(b>=4 && b<11) {
+  if(b>=1 && b<11) {
     for(let k=0;k<8;k++) {
       const t=start+k*.25;
       synth(t,.24,chord[1+(k%3)]+12,.032,k%2 ? .55 : -.55,'pluck');
-      if(b>=6) drum(t,'hat',k%2 ? .035 : .055);
+      if(b>=2) drum(t,'hat',k%2 ? .035 : .055);
     }
     for(let k=0;k<4;k++) {
       synth(start+k*beat,.42,chord[0]-12+(k===3?12:0),.12,0,'bass');
-      if(b>=5) drum(start+k*beat,k%2 ? 'snare' : 'kick',k%2 ? .13 : .19);
+      drum(start+k*beat,k%2 ? 'snare' : 'kick',(k%2 ? .13 : .19)*(b===1 ? .65 : 1));
     }
   }
-  if(b>=6 && b<11) melody[b%4].forEach((n,k)=>{
+  if(b>=2 && b<11) melody[b%4].forEach((n,k)=>{
     if(n) synth(start+k*.25,.55,n,.105,.12,'pluck');
   });
 }
