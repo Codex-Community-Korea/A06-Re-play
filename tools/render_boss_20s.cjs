@@ -16,21 +16,18 @@ function voice(t,len,n,amp,pan,kind){
     const s=j/rate,p=tau*f*s;
     let v,e;
     if(kind==='pad'){
-      e=Math.min(1,s/.12,(len-s)/.2);
-      v=(Math.sin(p)+.25*Math.sin(p*1.003)+.2*Math.sin(p*2))/1.45;
+      e=Math.min(1,s/.08,(len-s)/.12);
+      v=(Math.sin(p)+.35*Math.sin(p*1.004)+.3*Math.sin(2*p)+.17*Math.sin(3*p))/1.82;
     }else if(kind==='bass'){
-      e=Math.min(1,s/.006,(len-s)/.04)*Math.exp(-s*3.4);
-      v=Math.sin(p)+.35*Math.sin(2*p)+.16*Math.sin(3*p);
-    }else if(kind==='bell'){
-      e=Math.min(1,s/.004,(len-s)/.06)*Math.exp(-s*6);
-      v=Math.sin(p)+.32*Math.sin(2*p)*Math.exp(-s*4);
+      e=Math.min(1,s/.003,(len-s)/.025)*Math.exp(-s*5);
+      v=Math.tanh(1.7*(Math.sin(p)+.48*Math.sin(2*p)+.24*Math.sin(3*p)+.12*Math.sin(4*p)));
     }else{
-      e=Math.min(1,s/.004,(len-s)/.04)*Math.exp(-s*8);
-      v=Math.sin(p+.9*Math.sin(2*p)*Math.exp(-s*8));
+      e=Math.min(1,s/.003,(len-s)/.025)*Math.exp(-s*7);
+      v=(Math.sin(p)+.55*Math.sin(2*p)+.28*Math.sin(3*p)+.16*Math.sin(5*p))/1.8;
     }
     const a=v*e*amp;
     mix(off+j,a,pan);
-    if(kind==='bell'||kind==='pluck')mix(off+j+Math.round(rate*.1875),a*.19,-pan);
+    if(kind==='lead')mix(off+j+Math.round(rate*.0893),a*.12,-pan);
   }
 }
 function hit(t,kind,amp,pan=0){
@@ -46,28 +43,28 @@ function hit(t,kind,amp,pan=0){
     mix(off+j,v*amp*Math.min(1,s/.002),pan);
   }
 }
-// 120 BPM, four beats per bar, ten bars. Short accents leave room for input cues.
+// 168 BPM, four beats per bar, fourteen bars = 20 seconds.
 const chords=[[50,57,60,64],[46,53,57,62],[43,50,53,57],[45,52,56,60]];
 const riffs=[
-  [74,77,76,69,72,69,76,77], [70,74,72,69,65,69,72,74],
-  [67,70,69,65,67,69,70,74], [69,72,73,76,73,72,69,68]
+  [50,50,57,53,50,51,57,56], [46,46,53,50,46,48,53,52],
+  [43,43,50,46,43,45,50,49], [45,45,52,48,45,46,52,49]
 ];
-for(let bar=0;bar<10;bar++){
-  const t=bar*2,c=chords[bar%4],r=riffs[bar%4];
-  c.forEach((n,k)=>voice(t,2.08,n,.022,[-.6,-.2,.2,.6][k],'pad'));
-  for(let k=0;k<8;k++){
-    const at=t+k*.25;
-    voice(at,.22,c[0]-12+(k===6?7:0),.09,0,'bass');
-    hit(at,'hat',k%2?.025:.04,.48);
-    if(k===0||k===4||k===7)hit(at,'kick',.16);
-    if(k===2||k===6)hit(at,'snare',.11);
-    // Five contrasting accent colors for space / up / down / left / right.
-    if(k===0||k===4)voice(at,.24,36,.065,0,'bass');
-    if((k===1||k===5)&&bar>=1)voice(at,.28,r[k],.085,.15,'bell');
-    if((k===3||k===7)&&bar>=2)voice(at,.24,r[k]-12,.075,0,'bass');
-    if((k===2||k===6)&&bar>=3)voice(at,.25,r[k],.07,k===2?-.7:.7,'pluck');
-    if(k%2===0&&bar>=4)voice(at,.23,r[k]+12,.045,.25,'bell');
-    if(bar===8&&k===7)hit(at+.125,'snare',.08);
+const beat=60/168, barLength=beat*4;
+for(let bar=0;bar<14;bar++){
+  const t=bar*barLength,c=chords[bar%4],r=riffs[bar%4];
+  [c[0],c[0]+7,c[0]+12].forEach((n,k)=>voice(t,barLength+.04,n,.025,[-.5,0,.5][k],'pad'));
+  for(let k=0;k<16;k++){
+    const at=t+k*beat/4;
+    if(k%2===0 || bar>=7)
+      voice(at,.16,r[Math.floor(k/2)]-12,.095,k%4===1?-.18:.08,'bass');
+    hit(at,'hat',k%2?.018:.035,.45);
+    if([0,6,8,14].includes(k))hit(at,'kick',.21);
+    if(k===4||k===12)hit(at,'snare',.16);
+    if(k%4===0)voice(at,.2,36,.07,0,'bass');
+    if(k%2===0 && bar>=1)
+      voice(at,.18,r[k/2]+12,.055,k%4===0?-.55:.55,'lead');
+    if(k%4===3 && bar>=5)hit(at,'snare',.035);
+    if(bar===13 && k>=12)hit(at,'snare',.075);
   }
 }
 let peak=0;
