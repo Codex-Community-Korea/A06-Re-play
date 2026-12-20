@@ -84,6 +84,36 @@
     function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
     function beep(freq,duration,type='sine') { if(!state.audio) return; const o=state.audio.createOscillator(), g=state.audio.createGain(); o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(.035,state.audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,state.audio.currentTime+duration); o.connect(g); g.connect(state.audio.destination); o.start(); o.stop(state.audio.currentTime+duration); }
 
+    const footstepClips = {indoor:[], wet:[]};
+    let stepDistance=0, stepMoving=false, stepIndex=0;
+    function playFootstep(surface) {
+      if(typeof Audio === 'undefined') return;
+      const clips=footstepClips[surface];
+      if(!clips.length) {
+        for(let i=0;i<4;i++) {
+          const clip=new Audio('assets/audio/footsteps/'+surface+'-'+i+'.wav');
+          clip.preload='auto'; clip.volume=.32; clips.push(clip);
+        }
+      }
+      const clip=clips[stepIndex++ % clips.length];
+      clip.currentTime=0;
+      const attempt=clip.play();
+      if(attempt && attempt.catch) attempt.catch(()=>{});
+    }
+    function updateFootsteps(distance) {
+      if(state.mode!=='explore' || distance<=0) {
+        stepMoving=false; stepDistance=0; return;
+      }
+      const surface=state.location==='alley'?'wet':'indoor';
+      if(!stepMoving) {
+        stepMoving=true; playFootstep(surface); stepDistance=0;
+      }
+      stepDistance+=distance;
+      if(stepDistance>=76) {
+        stepDistance%=76; playFootstep(surface);
+      }
+    }
+
     // Each map location selects a matching loop; combat keeps the local scene theme.
     const roomTracks = {
       alley:'assets/audio/street-night-loop.wav',
@@ -168,7 +198,9 @@
 
     function update(dt,now){
       state.time+=dt; state.fx.shake=Math.max(0,state.fx.shake-dt*2.4); state.fx.pulse=Math.max(0,state.fx.pulse-dt*2.6);
-      if(state.mode==='explore'){const speed=190*dt;if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}state.player.x=Math.max(80,Math.min(880,state.player.x));state.camera=0;if(state.location==='alley'&&state.clues.size>=4&&!state.enemyDefeated&&state.player.x>755){state.player.x=690;setMode('combat');state.combat.index=0;state.combat.enemyHp=3;state.combat.nextAt=now+1700;}}
+      const previousX=state.player.x;
+      if(state.mode==='explore'){const speed=190*dt;if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}state.player.x=Math.max(80,Math.min(880,state.player.x));state.camera=0;updateFootsteps(Math.abs(state.player.x-previousX));if(state.location==='alley'&&state.clues.size>=4&&!state.enemyDefeated&&state.player.x>755){state.player.x=690;setMode('combat');state.combat.index=0;state.combat.enemyHp=3;state.combat.nextAt=now+1700;}}
+      else updateFootsteps(0);
       if(state.mode==='combat'&&now>state.combat.nextAt&&state.combat.enemyHp>0){state.combat.flash='';takeDamage();state.combat.index=(state.combat.index+1)%state.combat.pattern.length;state.combat.nextAt=now+1450;}
       if(state.mode==='boss'&&now>state.boss.nextBeat+650&&state.boss.index<state.boss.notes.length){state.boss.flash='MISS';state.boss.miss++;takeDamage();state.boss.index++;state.boss.nextBeat+=state.boss.beatMs;if(state.boss.index>=state.boss.notes.length){state.boss.index=0;state.boss.nextBeat=now+1100;toast('박자가 다시 돌아온다. 노트를 보고 계속 맞춰보자.',1900);}}
       if(state.mode==='explore')state.camera=0;
