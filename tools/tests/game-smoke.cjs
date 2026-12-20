@@ -1,0 +1,78 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+assert.ok(script, '게임 스크립트가 있어야 합니다.');
+let now = 10000;
+const listeners = {};
+const canvas = {
+  width: 960, height: 540,
+  getContext: () => ({}),
+  addEventListener: (name, fn) => { listeners['canvas:' + name] = fn; }
+};
+const sandbox = {
+  Image: class { constructor() { this.complete = false; this.naturalWidth = 0; } },
+  document: { getElementById: () => canvas },
+  window: { addEventListener: (name, fn) => { listeners[name] = fn; } },
+  performance: { now: () => now },
+  requestAnimationFrame: () => {}
+};
+// 테스트에서만 내부 상태에 접근합니다. 게임 파일은 변경하지 않습니다.
+const instrumented = script.replace(/\}\)\(\);\s*$/, 'globalThis.testGame = { state, update }; })();');
+assert.notEqual(instrumented, script, '게임 초기화 구조를 확인하세요.');
+vm.runInNewContext(instrumented, sandbox, { timeout: 2000 });
+const { state, update } = sandbox.testGame;
+function press(code) {
+  listeners.keydown({ code, preventDefault() {} });
+  listeners.keyup({ code });
+}
+function finishDialogue() {
+  let limit = 20;
+  while (state.mode === 'dialogue' && limit-- > 0) press('KeyE');
+  assert.notEqual(state.mode, 'dialogue');
+}
+press('Enter');
+assert.equal(state.mode, 'explore');
+for (const x of [390, 720, 1030, 1280]) {
+  state.player.x = x;
+  press('KeyE');
+  assert.equal(state.mode, 'dialogue');
+  finishDialogue();
+}
+assert.equal(state.clues.size, 4);
+press('Tab');
+assert.equal(state.mode, 'evidence');
+press('Tab');
+assert.equal(state.mode, 'explore');
+state.player.x = 1940;
+press('KeyE');
+assert.equal(state.mode, 'puzzle');
+for (const digit of '2210') press('Digit' + digit);
+assert.equal(state.puzzle.solved, true);
+state.player.x = 1511;
+update(0, now);
+assert.equal(state.mode, 'combat');
+for (const key of ['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft']) press(key);
+assert.equal(state.enemyDefeated, true);
+finishDialogue();
+state.player.x = 2251;
+update(0, now);
+assert.equal(state.mode, 'boss');
+const notes = [...state.boss.notes];
+for (const key of notes) {
+  now = state.boss.nextBeat;
+  press(key);
+}
+assert.equal(state.mode, 'ending');
+assert.equal(state.boss.hit, notes.length);
+press('Enter');
+assert.equal(state.mode, 'explore');
+assert.equal(state.clues.size, 0);
+press('KeyP');
+assert.equal(state.mode, 'pause');
+press('KeyP');
+assert.equal(state.mode, 'explore');
+process.stdout.write('게임 진행 점검 통과\n');
