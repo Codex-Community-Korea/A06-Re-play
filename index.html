@@ -92,7 +92,7 @@
       if(!clips.length) {
         for(let i=0;i<4;i++) {
           const clip=new Audio('assets/audio/footsteps/'+surface+'-'+i+'.wav');
-          clip.preload='auto'; clip.volume=.32; clips.push(clip);
+          clip.preload='auto'; clip.volume=.95; clips.push(clip);
         }
       }
       const clip=clips[stepIndex++ % clips.length];
