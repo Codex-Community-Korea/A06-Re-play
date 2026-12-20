@@ -37,7 +37,7 @@
     const glyph = { ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'↓', ArrowRight:'→' };
     const C = { ink:'#080b13', panel:'#131e35', panel2:'#293a5d', cyan:'#8df1d2', pink:'#f284a7', gold:'#e4bd8a', paper:'#d9c29e', text:'#edf3ff', muted:'#8997b8', floor:'#27334e', blue:'#73a3ff', red:'#ff668c', steel:'#7180a2' };
     const state = {
-      mode:'title', resumeMode:'explore', time:0, last:0, camera:0,
+      mode:'title', resumeMode:'explore', time:0, last:0, camera:0, runStartedAt:0, endReason:'',
       player:{x:160,y:382,hp:5,maxHp:5,facing:1}, clues:new Set(),
       enemyDefeated:false, bossDefeated:false, dialogue:null, dialogueIndex:0,
       toast:'', toastUntil:0, puzzle:{input:'',solved:false,answer:'2210'},
@@ -47,7 +47,7 @@
     };
 
     function resetGame() {
-      state.mode='explore'; state.resumeMode='explore'; state.time=0; state.last=performance.now(); state.camera=0;
+      state.mode='explore'; state.resumeMode='explore'; state.time=0; state.last=performance.now(); state.camera=0; state.runStartedAt=performance.now(); state.endReason='';
       state.player={x:160,y:382,hp:5,maxHp:5,facing:1}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
       state.puzzle={input:'',solved:false,answer:'2210'};
@@ -74,7 +74,7 @@
       ];
       let best=null, dist=Infinity; for(const o of objects){const d=Math.abs(p-o.x);if(d<dist&&d<88){best=o;dist=d;}} return best;
     }
-    function takeDamage(){ state.player.hp--; state.fx.missAt=performance.now(); state.fx.shake=.65; beep(110,.08,'sawtooth'); if(state.player.hp<=0) setMode('gameover'); }
+    function takeDamage(){ state.player.hp--; state.fx.missAt=performance.now(); state.fx.shake=.65; beep(110,.08,'sawtooth'); if(state.player.hp<=0){state.endReason='기억의 잔상에 의해 사건 기록이 끊겼다.';setMode('gameover');} }
     function handleCombatKey(k){
       if(!arrows.includes(k)) return; const c=state.combat, expected=c.pattern[c.index];
       if(k===expected){c.enemyHp--;c.index++;c.flash='HIT';state.fx.hitAt=performance.now();state.fx.pulse=1;c.nextAt=performance.now()+850;beep(620,.07,'square');if(c.enemyHp<=0){state.enemyDefeated=true;say('전투 종료',['기억의 잔상은 깨진 라디오 소리처럼 흩어졌다.','주머니 속에 보스의 박자와 같은 금속 조각이 남았다.'],()=>{toast('기록실로 향하자. 오른쪽 끝의 문이다.',2400);});}}
@@ -82,7 +82,7 @@
     }
     function handleBossKey(k){
       if(!arrows.includes(k)) return; const b=state.boss, now=performance.now(), expected=b.notes[b.index];
-      if(k===expected&&Math.abs(now-b.nextBeat)<390){b.hit++;b.index++;b.flash='SYNC';state.fx.hitAt=performance.now();state.fx.pulse=1;b.nextBeat+=b.beatMs;beep(720+b.hit*16,.07,'square');if(b.index>=b.notes.length){state.bossDefeated=true;setMode('ending');beep(880,.25,'sine');}}
+      if(k===expected&&Math.abs(now-b.nextBeat)<390){b.hit++;b.index++;b.flash='SYNC';state.fx.hitAt=performance.now();state.fx.pulse=1;b.nextBeat+=b.beatMs;beep(720+b.hit*16,.07,'square');if(b.index>=b.notes.length){state.bossDefeated=true;state.endReason='서로 다른 기억 사이에서 진실의 박자를 찾아냈다.';setMode('ending');beep(880,.25,'sine');}}
       else {b.miss++;b.flash='OFF BEAT';takeDamage();b.nextBeat=Math.max(now+340,b.nextBeat+b.beatMs);}
     }
     function handlePuzzleKey(k){
@@ -175,7 +175,7 @@
       else{text('단서를 더 모으면 진술의 모순이 드러난다.',140,438,12,C.muted);}
       text('TAB 닫기',830,486,11,C.gold,'right');
     }
-    function drawEnd(title,subtitle,color){rect(0,0,W,H,'#0b1222');rect(74,70,812,398,'#14203a');ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(75,71,810,396);text(title,480,190,48,color,'center');wrap(subtitle,250,260,460,28,17,C.text);text('ENTER / CLICK TO REPLAY',480,408,14,C.gold,'center');}
+    function drawEnd(title,subtitle,color){rect(0,0,W,H,'#0b1222');rect(74,70,812,398,'#14203a');ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(75,71,810,396);rect(104,101,180,29,C.paper);text(title==='CASE CLOSED'?'CASE REPORT':'SIGNAL LOST',194,121,12,'#382d37','center');text(title,480,190,48,color,'center');wrap(subtitle,250,260,460,28,17,C.text);if(title==='CASE CLOSED'){rect(222,313,516,2,C.paper);text(`단서 ${state.clues.size}/4`,310,344,13,C.text,'center');text(`SYNC ${state.boss.hit}/10`,480,344,13,C.cyan,'center');text(`남은 체력 ${state.player.hp}/${state.player.maxHp}`,650,344,13,C.pink,'center');}else{text(state.endReason||'기록은 아직 잠긴 채다.',480,332,13,C.muted,'center');}text('ENTER / CLICK TO REPLAY',480,408,14,C.gold,'center');}
     function drawScreenFX(){ctx.save();ctx.globalAlpha=.045;for(let y=0;y<H;y+=4)rect(0,y,W,1,'#d4e4ff');ctx.globalAlpha=.035;for(let i=0;i<80;i++){const x=(i*83+Math.floor(state.time*60))%W,y=(i*47)%H;rect(x,y,2,2,C.paper);}ctx.globalAlpha=.15;const v=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,560);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);ctx.restore();}
     function render(){ctx.clearRect(0,0,W,H);if(state.mode==='title')drawTitle();else if(state.mode==='explore')drawWorld();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='puzzle')drawPuzzle();else if(state.mode==='combat')drawCombat();else if(state.mode==='boss')drawBoss();else if(state.mode==='pause')drawPause();else if(state.mode==='evidence')drawEvidence();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();}
     function loop(now){const dt=Math.min(.033,(now-state.last)/1000||0);state.last=now;update(dt,now);render();requestAnimationFrame(loop);}
