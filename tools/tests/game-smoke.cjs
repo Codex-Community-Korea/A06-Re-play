@@ -8,12 +8,19 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, '게임 스크립트가 있어야 합니다.');
 let now = 10000;
 const listeners = {};
+const playedTracks = [];
+class TestAudio {
+  constructor(src) { this.src=src; this.paused=true; }
+  play() { this.paused=false; playedTracks.push(this.src); return Promise.resolve(); }
+  pause() { this.paused=true; }
+}
 const canvas = {
   width: 960, height: 540,
   getContext: () => ({}),
   addEventListener: (name, fn) => { listeners['canvas:' + name] = fn; }
 };
 const sandbox = {
+  Audio: TestAudio,
   Image: class { constructor() { this.complete = false; this.naturalWidth = 0; } },
   document: { getElementById: () => canvas },
   window: { addEventListener: (name, fn) => { listeners[name] = fn; } },
@@ -36,6 +43,18 @@ function finishDialogue() {
 }
 press('Enter');
 assert.equal(state.mode, 'explore');
+state.player.x=200;
+update(0, now);
+assert.equal(playedTracks.at(-1), 'assets/audio/doyun-room-loop.wav');
+state.player.x=900;
+update(0, now);
+state.enemyDefeated=true;
+state.player.x=1900;
+update(0, now);
+assert.equal(playedTracks.at(-1), 'assets/audio/harin-room-loop.wav');
+state.enemyDefeated=false;
+state.player.x=160;
+update(0, now);
 for (const x of [390, 720, 1030, 1280]) {
   state.player.x = x;
   press('KeyE');

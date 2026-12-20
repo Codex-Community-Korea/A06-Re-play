@@ -74,6 +74,35 @@
     function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
     function beep(freq,duration,type='sine') { if(!state.audio) return; const o=state.audio.createOscillator(), g=state.audio.createGain(); o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(.035,state.audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,state.audio.currentTime+duration); o.connect(g); g.connect(state.audio.destination); o.start(); o.stop(state.audio.currentTime+duration); }
 
+    // Room music follows the same world bounds as the room artwork.
+    const roomTracks = {
+      doyun:'assets/audio/doyun-room-loop.wav',
+      harin:'assets/audio/harin-room-loop.wav'
+    };
+    let roomMusic = null, roomTrack = null;
+    function roomAt(x) {
+      if(x>=0 && x<600) return 'doyun';
+      if(x>=1800 && x<2400) return 'harin';
+      return null;
+    }
+    function syncRoomMusic() {
+      const inRoomMode = ['explore','dialogue','puzzle'].includes(state.mode);
+      const wanted = inRoomMode ? roomAt(state.player.x) : null;
+      if(wanted !== roomTrack) {
+        if(roomMusic) { roomMusic.pause(); roomMusic = null; }
+        roomTrack = wanted;
+        if(wanted && typeof Audio !== 'undefined') {
+          roomMusic = new Audio(roomTracks[wanted]);
+          roomMusic.loop = true;
+          roomMusic.volume = .38;
+        }
+      }
+      if(roomMusic && roomMusic.paused) {
+        const attempt = roomMusic.play();
+        if(attempt && attempt.catch) attempt.catch(()=>{});
+      }
+    }
+
     function nearestObject() {
       const p=state.player.x;
       const objects=[
@@ -118,6 +147,7 @@
       if(state.mode==='combat'&&now>state.combat.nextAt&&state.combat.enemyHp>0){state.combat.flash='';takeDamage();state.combat.index=(state.combat.index+1)%state.combat.pattern.length;state.combat.nextAt=now+1450;}
       if(state.mode==='boss'&&now>state.boss.nextBeat+650&&state.boss.index<state.boss.notes.length){state.boss.flash='MISS';state.boss.miss++;takeDamage();state.boss.index++;state.boss.nextBeat+=state.boss.beatMs;if(state.boss.index>=state.boss.notes.length){state.boss.index=0;state.boss.nextBeat=now+1100;toast('박자가 다시 돌아온다. 노트를 보고 계속 맞춰보자.',1900);}}
       if(state.mode==='explore')state.camera=Math.max(0,Math.min(WORLD_W-W,state.player.x-310));
+      syncRoomMusic();
     }
 
     function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
