@@ -7,7 +7,7 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(
 let source=html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
 const marker='    requestAnimationFrame(loop);\n  })();';
 assert(source.includes(marker),'Game entry point missing');
-source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom};\n'+marker);
+source=source.replace(marker,'    globalThis.gameTest={state,nearestObject,update,render,setMode,resetGame,bossZoom,bossSongMs,BOSS_CHART,BOSS_BEAT_MS,canMoveVertically};\n'+marker);
 let clock=1000;
 const events={};
 const gradient={addColorStop(){}};
@@ -30,43 +30,57 @@ function at(x,y){s.player.x=x;s.player.y=y;}
 function transition(){assert.equal(s.mode,'transition');clock=s.transition.start+s.transition.duration+1;g.update(0,clock);g.render();}
 function dialogue(){let guard=20;while(s.mode==='dialogue'&&guard-->0)key('KeyE');assert(guard>0);}
 function interact(x,y){at(x,y);key('KeyE');}
-function solveLights(){
+function finishPowerIntro(){
   assert.equal(s.mode,'roomPowerIntro');
   for(let i=0;i<3;i++){
-    assert.equal(s.roomPowerIntro.index,i);
-    g.render();
-    key('Space');key('Space');
+    assert.equal(s.roomPowerIntro.index,i);g.render();key('Space');key('Space');
   }
+  assert.equal(s.mode,'roomChallenge');
+}
+function solveLights(){
+  if(s.mode==='roomPowerIntro')finishPowerIntro();
   assert.equal(s.mode,'roomChallenge');
   g.render();
   const order=Array.from(s.lightChallenge.order);
-  for(const letter of order)key('Key'+letter);
+  for(const letter of order){
+    const challenge=s.lightChallenge;
+    key('Key'+letter);
+    assert.equal(challenge.flashKind,'success','Correct keys should trigger light pulses');
+    assert.notEqual(challenge.flashAt,null);
+    if(s.mode==='roomChallenge')g.render();
+  }
   assert.equal(s.mode,'dialogue');
   assert.equal(s.dialogue.lines[0],'! 불이 들어온 것 같다.');
   dialogue();
   assert.equal(s.mode,'explore');
+  assert.equal(s.roomLightFlash.location,s.location,'Final light pulse should reach the room');
 }
 g.resetGame();g.setMode('explore');
-// The alley uses the visible pavement strip, including when keys are held.
-events.keydown({code:'ArrowUp',preventDefault(){}});
-for(let i=0;i<100;i++)g.update(.033,clock);
+events.keydown({code:'ArrowUp',repeat:false,preventDefault(){}});g.update(.1,clock);
 events.keyup({code:'ArrowUp'});
-assert.equal(s.player.y,490,'Cannot walk up into the buildings');
-events.keydown({code:'ArrowDown',preventDefault(){}});
-for(let i=0;i<100;i++)g.update(.033,clock);
-events.keyup({code:'ArrowDown'});
-assert.equal(s.player.y,532,'Cannot walk off the bottom of the pavement');
-at(160,505);
+assert.equal(s.player.y,505,'Alley stays on the pavement');
 interact(830,505);transition();
 assert.equal(s.location,'apartmentExterior');
 interact(465,450);transition();
 assert.equal(s.location,'corridor');
+const corridorY=s.player.y;
+events.keydown({code:'ArrowUp',repeat:false,preventDefault(){}});g.update(.1,clock);
+events.keyup({code:'ArrowUp'});
+assert.equal(s.player.y,corridorY,'Vertical movement must be disabled outside rooms');
 at(145,410);
 assert.equal(g.nearestObject(),null,'Stairs must be disabled before clues');
 key('KeyE');assert.equal(s.mode,'explore');
 interact(350,414);dialogue();assert(s.clues.has('east'));
 interact(680,414);dialogue();assert(s.clues.has('west'));
-interact(480,410);transition();solveLights();
+interact(480,410);transition();
+finishPowerIntro();
+const wrong=['A','S','W','D'].find(k=>k!==s.lightChallenge.order[0]);
+key('Key'+wrong);assert(s.lightChallenge.failed);assert.equal(s.lightChallenge.flashKind,'error');
+key('Enter');solveLights();
+const roomY=s.player.y;
+events.keydown({code:'ArrowUp',repeat:false,preventDefault(){}});g.update(.1,clock);
+events.keyup({code:'ArrowUp'});
+assert(s.player.y<roomY,'Vertical movement must work in the rooms');
 interact(355,360);dialogue();assert(s.clues.has('clock'));
 interact(890,470);transition();
 interact(850,410);transition();solveLights();
@@ -79,10 +93,34 @@ interact(850,405);transition();assert.equal(s.location,'archive');assert.equal(s
 dialogue();assert.equal(s.mode,'boss');g.render();
 assert.equal(g.bossZoom(),1);
 clock+=850;
-assert.ok(Math.abs(g.bossZoom()-1.12)<.0001,'Boss camera should finish its zoom');
+assert(Math.abs(g.bossZoom()-1.12)<.0001,'Boss camera should finish its zoom');
+const frozen=g.bossSongMs();
 key('KeyP');assert.equal(s.mode,'pause');clock+=5000;key('KeyP');assert.equal(s.mode,'boss');
-for(let i=0;i<10;i++){clock=s.boss.nextBeat;key(s.boss.notes[s.boss.index]);}
+assert.equal(g.bossSongMs(),frozen,'Pause must preserve the song position');
+function hitAt(offset){
+  clock+=s.boss.nextBeat-g.bossSongMs()+offset;
+  key(s.boss.notes[s.boss.index]);
+}
+hitAt(90);hitAt(90);hitAt(90);
+assert.equal(s.boss.combo,3);
+assert.equal(s.boss.stagger,4,'Third consecutive hit adds a combo bonus');
+key(s.boss.notes[s.boss.index]==='ArrowLeft'?'ArrowRight':'ArrowLeft');
+assert.equal(s.boss.combo,0);assert.equal(s.boss.feedback,'MISS');
+g.render();
+clock+=s.boss.nextBeat-g.bossSongMs()+146;g.update(0,clock);
+assert.equal(s.boss.combo,0,'A missed note resets the combo');
+let guard=12;
+while(s.mode==='boss'&&guard-->0)hitAt(0);
+assert.equal(s.mode,'bossDown');assert(s.boss.perfect>=3);
+assert(s.boss.hit<10,'Perfect timing and combos accelerate knockdown');
+g.render();clock+=1101;g.update(0,clock);
 assert.equal(s.mode,'ending');assert(s.bossDefeated);g.render();
 console.log('PASS: exploration, four clues, stair gating, 8F door, boss and ending');
 
 
+
+const score=JSON.parse(fs.readFileSync(path.join(__dirname,'../assets/audio/boss-score.json'),'utf8'));
+assert.equal(60000/g.BOSS_BEAT_MS,score.bpm);
+assert.equal(JSON.stringify(Array.from(g.BOSS_CHART,x=>x[0])),JSON.stringify(score.noteBeats));
+assert.equal(JSON.stringify(Array.from(g.BOSS_CHART,x=>x[1])),JSON.stringify(score.keys));
+console.log('PASS: audio score matches game chart and movement limits');
