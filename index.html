@@ -45,6 +45,12 @@
       boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:660,hit:0,miss:0,flash:''},
       fx:{hitAt:0,missAt:0,pulse:0,shake:0}, audio:null
     };
+    const art={city:new Image(),roomDay:new Image(),roomNight:new Image(),doyunPortrait:new Image(),harinPortrait:new Image()};
+    art.city.src='assets/reference-art/moonlit-detective-city.png';
+    art.roomDay.src='assets/reference-art/doyun-room.png';
+    art.roomNight.src='assets/reference-art/harin-room.png';
+    art.doyunPortrait.src='assets/reference-art/doyun-portrait.png';
+    art.harinPortrait.src='assets/reference-art/harin-portrait.png';
 
     function resetGame() {
       state.mode='explore'; state.resumeMode='explore'; state.time=0; state.last=performance.now(); state.camera=0; state.runStartedAt=performance.now(); state.endReason='';
@@ -146,6 +152,8 @@
     function drawWorld(){
       const cam=state.camera;ctx.save();ctx.translate(-cam,0);drawBackground(cam);
       // The opening stretch is the detective's room; the long corridor opens into the city.
+      if(art.roomDay.complete&&art.roomDay.naturalWidth)ctx.drawImage(art.roomDay,0,76,600,339);
+      if(state.player.x>1780&&art.roomNight.complete&&art.roomNight.naturalWidth)ctx.drawImage(art.roomNight,1800,76,600,339);
       rect(0,76,600,224,'#aaa0b6');rect(0,76,600,7,'#ded0dd');rect(0,300,600,115,'#66596f');
       for(let x=0;x<600;x+=46){rect(x,420,42,3,'#796b7d');rect(x+20,302,2,112,'#55495f');}
       rect(78,98,172,113,'#29263b');rect(88,108,152,92,'#625a78');rect(94,115,68,78,'#37374f');rect(166,115,68,78,'#3b374f');for(let i=0;i<8;i++)rect(101+i*16,147+(i%3)*8,5,5,i%3===0?'#e2bd9b':'#b8a8c8');rect(78,207,172,7,'#ded0dd');
@@ -161,6 +169,9 @@
       rect(820,121,92,56,'#d2b58b');rect(831,132,70,4,'#866c59');rect(831,145,54,3,'#866c59');rect(831,155,63,3,'#866c59');rect(900,121,12,56,C.pink);
       rect(1210,118,162,70,'#2b3753');rect(1224,131,50,42,'#18233c');rect(1290,131,68,42,'#18233c');rect(1236,143,24,4,C.pink);rect(1304,143,38,4,C.cyan);text('CASE 01',1288,202,10,C.muted,'center');
       for(let x=90;x<2350;x+=96){rect(x,411,48,4,'#36415b');rect(x+48,416,48,3,'#1c263d');}rect(80,270,210,8,'#0f1524');rect(870,270,190,8,'#0f1524');rect(1610,270,280,8,'#0f1524');
+      if(art.roomDay.complete&&art.roomDay.naturalWidth)ctx.drawImage(art.roomDay,0,76,600,339);
+      if(art.city.complete&&art.city.naturalWidth){for(let x=600;x<1800;x+=600)ctx.drawImage(art.city,x,76,600,339);}
+      if(art.roomNight.complete&&art.roomNight.naturalWidth)ctx.drawImage(art.roomNight,1800,76,600,339);
       // desk and evidence props
       rect(350,340,95,58,'#654b4f');rect(338,396,12,40,'#3a2b3a');rect(426,396,12,40,'#3a2b3a');rect(368,323,54,18,'#8d6d63');rect(389,306,18,18,C.gold);rect(375,354,18,5,C.cyan);rect(404,354,24,5,C.pink);
       drawTwinCharacter(720,345,false);drawTwinCharacter(1030,345,true);rect(698,314,47,5,'#d1bfd8');rect(1007,314,47,5,C.pink);
@@ -175,7 +186,7 @@
       panel(18,16,304,67,'rgba(11,16,29,.94)',C.paper);rect(30,28,5,31,C.cyan);text('CASE 01 / THE STOPPED CLOCK',46,38,12,C.cyan);text(`단서 ${state.clues.size}/4`,46,61,13,C.text);for(let i=0;i<4;i++)rect(112+i*15,53,10,10,i<state.clues.size?C.gold:'#343d55');text('HP',190,61,11,C.muted);for(let i=0;i<state.player.maxHp;i++)rect(218+i*17,53,12,9,i<state.player.hp?C.pink:'#3a4054');panel(748,16,194,38,'rgba(11,16,29,.82)',C.paper);text(state.mode==='boss'?'RECORD ROOM / SYNC':'NIGHT SHIFT / 22:10',845,40,11,state.mode==='boss'?C.cyan:C.muted,'center');if(state.toast&&performance.now()<state.toastUntil){panel(250,478,460,36,'#111a2c',C.paper);text(state.toast,480,501,13,C.text,'center');}
     }
     function drawTitle(){
-      rect(0,0,W,H,'#171321');
+      rect(0,0,W,H,'#171321');if(art.city.complete&&art.city.naturalWidth){ctx.drawImage(art.city,0,0,W,H);rect(0,0,W,H,'rgba(16,12,24,.36)');}
       // Moonlit city blocks frame a small detective office and its warm window.
       rect(0,86,240,337,'#211c2d');rect(718,70,242,353,'#211c2d');
       for(let i=0;i<10;i++){const lx=17+(i%5)*43,ly=126+Math.floor(i/5)*91;rect(lx,ly,29,48,'#332b43');rect(lx+5,ly+8,7,13,i%4===0?'#d7a98f':'#766685');rect(lx+17,ly+8,7,13,'#70617f');rect(lx+5,ly+28,7,13,'#655572');rect(lx+17,ly+28,7,13,'#88748d');}
@@ -196,7 +207,7 @@
       text('▶   사건을 시작한다',480,386,15,C.cyan,'center');text('ENTER',480,412,10,C.paper,'center');
       text('← → 이동     E 조사     TAB 단서 보드',480,451,10,C.muted,'center');
     }
-    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(10,7,16,.30)');panel(72,324,816,166,'rgba(31,25,43,.97)',C.paper);panel(91,345,132,125,'#2a2437','#82738c');drawTwinCharacter(157,397,state.dialogue.title.includes('하린'));rect(239,343,210,29,'#e1cddd');text(state.dialogue.title,344,363,13,'#392d43','center');rect(239,385,3,70,C.pink);const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,258,411,584,25,18,C.text);text(`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,852,470,11,C.paper,'right');}
+    function drawDialogue(){drawWorld();rect(0,0,W,H,'rgba(10,7,16,.30)');panel(72,324,816,166,'rgba(31,25,43,.97)',C.paper);panel(91,345,132,125,'#2a2437','#82738c');const portrait=state.dialogue.title.includes('하린')?art.harinPortrait:art.doyunPortrait;if(portrait.complete&&portrait.naturalWidth)ctx.drawImage(portrait,95,348,124,119);else drawTwinCharacter(157,397,state.dialogue.title.includes('하린'));rect(239,343,210,29,'#e1cddd');text(state.dialogue.title,344,363,13,'#392d43','center');rect(239,385,3,70,C.pink);const line=state.dialogue.lines[state.dialogueIndex]||'';wrap(line,258,411,584,25,18,C.text);text(`${state.dialogueIndex+1}/${state.dialogue.lines.length}   ENTER 또는 E`,852,470,11,C.paper,'right');}
     function drawPuzzle(){drawWorld();rect(0,0,W,H,'rgba(5,8,15,.48)');panel(218,112,524,310,'#121c30','#6f7fa5');text('기록실 잠금 장치',480,158,24,C.text,'center');text('라디오에서 들은 숫자를 입력하자',480,187,14,C.muted,'center');text(state.puzzle.input.padEnd(4,'_').split('').join('  '),480,264,48,C.gold,'center');text('힌트: 멈춘 시계 / 라디오 기록',480,316,14,C.cyan,'center');text('숫자키 2 2 1 0   ·   ESC 닫기',480,370,14,C.text,'center');}
     function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
     function drawBeatPrompt(label,sequence,accent,progress){const px=Math.max(112,Math.min(W-112,state.player.x-state.camera));const py=state.player.y-126,width=sequence.length*42+28;panel(px-width/2,py-34,width,72,'rgba(9,14,27,.96)',C.paper);rect(px-width/2+10,py-25,3,53,accent);text(label,px,py-12,10,accent,'center');sequence.forEach((n,i)=>drawArrowChip(px+(i-(sequence.length-1)/2)*42,py+14,glyph[n],i===0,accent));rect(px-1,py+39,2,18,accent);rect(px-5,py+56,10,3,accent);if(progress)text(progress,px+width/2-10,py-12,10,C.muted,'right');
