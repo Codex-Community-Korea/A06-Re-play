@@ -102,6 +102,8 @@ assert.equal(state.mode, 'explore');
 // First entry requires restoring the lights, and a failed attempt can be retried.
 sandbox.testGame.enterLocation('doyunRoom',145);
 assert.equal(state.mode,'roomChallenge');
+let challenge=state.lightChallenge;
+assert.equal(challenge.buttons.find(b=>b.letter===challenge.order.at(-1)).x,355);
 const first=state.lightChallenge.order[0];
 press('Key'+(['A','S','W','D'].find(k=>k!==first)));
 assert.equal(state.lightChallenge.failed,true);
@@ -110,6 +112,9 @@ assert.equal(state.lightChallenge.failed,false);
 const order=[...state.lightChallenge.order];
 for(const letter of order) press('Key'+letter);
 assert.equal(state.mode,'explore');
+sandbox.testGame.enterLocation('harinRoom',145);
+challenge=state.lightChallenge;
+assert.equal(challenge.buttons.find(b=>b.letter===challenge.order.at(-1)).x,625);
 assert.ok(state.roomLights.doyunRoom);
 sandbox.testGame.enterLocation('corridor',135);
 sandbox.testGame.enterLocation('doyunRoom',145);

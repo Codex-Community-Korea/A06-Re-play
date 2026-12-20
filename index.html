@@ -100,12 +100,16 @@
     }
     function startRoomLights() {
       const letters=['A','S','W','D'];
-      const slots=shuffle([210,385,560,735]);
-      const buttons=letters.map((letter,i)=>({
-        letter, x:slots[i]+Math.round(Math.random()*24-12),
-        y:155+Math.floor(Math.random()*150)
+      // The final light marks the actual clue object in each room.
+      const object=state.location==='doyunRoom'?{x:355,y:280}:{x:625,y:353};
+      const order=shuffle(letters);
+      const slots=shuffle([210,385,560,735,810].filter(x=>Math.abs(x-object.x)>100));
+      const buttons=order.slice(0,-1).map((letter,i)=>({
+        letter,x:slots[i]+Math.round(Math.random()*16-8),
+        y:155+Math.floor(Math.random()*125)
       }));
-      state.lightChallenge={buttons,order:shuffle(letters),index:0,
+      buttons.push({letter:order.at(-1),...object});
+      state.lightChallenge={buttons,order,index:0,
         deadline:performance.now()+6000,failed:false};
       keys.clear(); setMode('roomChallenge');
     }
