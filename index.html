@@ -342,7 +342,7 @@
       const walking=state.mode==='explore'&&(keys.has('ArrowLeft')||keys.has('ArrowRight')||keys.has('ArrowUp')||keys.has('ArrowDown')),groundY=state.player.y;
       if(!drawAnimatedSprite(art.detectiveSprite,state.player.x,groundY,60,130,state.player.facing,walking))drawPixelCharacter(state.player.x,groundY-76,state.player.facing,false);
       if(state.mode==='explore'){const focus=nearestObject();if(focus)drawFocusedObject(focus);}
-      drawLocationLabels();drawHUD();if(state.mode==='explore')drawTutorialGuide();
+      drawLocationLabels();drawHUD();if(state.mode==='explore'){drawTutorialGuide();if(state.location==='alley'&&state.clues.size===0)drawGameplayControls();}
     }
     function drawInteractionMarkers(){const map={alley:[[830,432]],apartmentExterior:[[72,455],[465,450]],corridor:[[48,410],[480,410],[850,410],[350,414],[680,414]],doyunRoom:[[355,360],[890,470]],harinRoom:[[635,360],[88,470]],archive:[[86,455]]};const spots=map[state.location]||[];spots.forEach(([x,y],i)=>{const bob=Math.sin(state.time*2.4+i*1.3)*3,py=y-37+bob;ctx.save();ctx.globalAlpha=.22+Math.sin(state.time*2.4+i)*.06;ctx.strokeStyle='#eaddec';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,py-6);ctx.lineTo(x,py+5);ctx.moveTo(x-4,py+1);ctx.lineTo(x,py+6);ctx.lineTo(x+4,py+1);ctx.stroke();ctx.restore();});}
     function drawFocusedObject(target){const pulse=1+Math.sin(state.time*4.6)*.16;const px=target.x,py=target.y-16;ctx.save();ctx.globalAlpha=.32;ctx.shadowColor=C.gold;ctx.shadowBlur=20;ctx.fillStyle='rgba(231,201,158,.35)';ctx.beginPath();ctx.ellipse(px,py,25*pulse,13*pulse,0,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();ctx.globalAlpha=.78;ctx.strokeStyle=C.gold;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(px,py,24*pulse,10*pulse,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
@@ -364,6 +364,13 @@
       return null;
     }
     function drawTutorialGuide(){const target=tutorialTarget();if(!target)return;const bob=Math.sin(state.time*3.2)*4,x=target.x,y=target.y-76+bob;ctx.save();ctx.shadowColor=C.red;ctx.shadowBlur=16;ctx.fillStyle='rgba(236,130,159,.96)';ctx.beginPath();ctx.moveTo(x,y+24);ctx.lineTo(x-11,y+7);ctx.lineTo(x-4,y+7);ctx.lineTo(x-4,y-5);ctx.lineTo(x+4,y-5);ctx.lineTo(x+4,y+7);ctx.lineTo(x+11,y+7);ctx.closePath();ctx.fill();ctx.restore();}
+    function drawGameplayControls(){
+      roundedPanel(720,72,220,132,'rgba(15,14,25,.9)',C.paper,12);text('조작 안내',738,94,11,C.cyan);
+      const key=(x,y,label,w=23)=>{roundedPanel(x-w/2,y-11,w,22,'#2b2639','#9f91aa',5);text(label,x,y+5,12,C.paper,'center');};
+      key(765,123,'↑');key(742,147,'←');key(765,147,'↓');key(788,147,'→');
+      key(828,123,'E',28);text('조사',850,127,10,C.text,'left');
+      key(828,158,'TAB',40);text('단서',854,162,10,C.text,'left');
+    }
     function drawCorridorLight(){const t=state.time%5.1;let level=.96+Math.sin(state.time*1.7)*.035;if(t>3.65&&t<4.2){const flicker=t-3.65;level=flicker<.08?.12:flicker<.16?.78:flicker<.25?.26:flicker<.34?.92:flicker<.39?.18:.88;}const glow=ctx.createRadialGradient(464,112,5,464,190,276);glow.addColorStop(0,`rgba(255,222,181,${.25*level})`);glow.addColorStop(.28,`rgba(242,205,170,${.12*level})`);glow.addColorStop(1,'rgba(242,205,170,0)');ctx.fillStyle=glow;ctx.fillRect(190,70,550,320);ctx.save();ctx.globalAlpha=level;rect(436,70,56,7,'#f5d8ad');rect(430,66,68,4,'#897b8e');ctx.restore();}
     function drawLocationLabels(){
       const names={alley:'NIGHT ALLEY',apartmentExterior:'CHEONGMYEONG / OUTSIDE',corridor:'2F / CORRIDOR',doyunRoom:'ROOM 201 / DOYUN',harinRoom:'ROOM 202 / HARIN',archive:'RECORD ROOM'};
