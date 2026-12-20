@@ -38,7 +38,7 @@
     const C = { ink:'#100d19', panel:'#211b2d', panel2:'#756987', cyan:'#a5e9df', pink:'#db9bc5', gold:'#e7c99e', paper:'#e0cfe1', text:'#f3eafa', muted:'#b4a7c1', floor:'#393147', blue:'#8e88c5', red:'#ec829f', steel:'#877b9a' };
     const state = {
       mode:'title', resumeMode:'explore', location:'alley', time:0, last:0, camera:0, runStartedAt:0, endReason:'',transition:null,introPage:0,introChars:0,introNextAt:0,
-      player:{x:160,y:460,hp:10,maxHp:10,facing:1,invulnerableUntil:0}, pointerX:-1,pointerY:-1, clues:new Set(),
+      player:{x:160,y:505,hp:10,maxHp:10,facing:1,invulnerableUntil:0}, pointerX:-1,pointerY:-1, clues:new Set(),
       bossDefeated:false, dialogue:null, dialogueIndex:0, pendingArchiveNotice:false,
       toast:'', toastUntil:0,
       roomLights:{}, lightChallenge:null,
@@ -72,7 +72,7 @@
 
     function resetGame() {
       state.mode='intro'; bossSuspendedAt=null; state.resumeMode='explore'; state.location='alley'; state.time=0; state.last=performance.now(); state.camera=0; state.runStartedAt=performance.now(); state.endReason='';state.introPage=0;state.introChars=0;state.introNextAt=performance.now()+180;
-      state.player={x:160,y:460,hp:10,maxHp:10,facing:1,invulnerableUntil:0}; state.clues=new Set(); state.bossDefeated=false; state.pendingArchiveNotice=false;state.transition=null;
+      state.player={x:160,y:505,hp:10,maxHp:10,facing:1,invulnerableUntil:0}; state.clues=new Set(); state.bossDefeated=false; state.pendingArchiveNotice=false;state.transition=null;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
       state.roomLights={}; state.lightChallenge=null;
       state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1500,beatMs:950,hit:0,miss:0,flash:''};
@@ -123,7 +123,7 @@
     function applyLocation(location,x) {
       state.location=location;
       state.player.x=x;
-      state.player.y=({alley:460,apartmentExterior:460,corridor:410,doyunRoom:470,harinRoom:470,archiveHall:425,archive:455})[location]||450;
+      state.player.y=({alley:505,apartmentExterior:460,corridor:410,doyunRoom:470,harinRoom:470,archiveHall:425,archive:455})[location]||450;
       state.camera=0;
       state.lastFootstepStep=-1;
       const names={alley:'사무소 앞 골목으로 나왔다.',apartmentExterior:'청명 아파트 앞에 도착했다.',corridor:'NPC들이 있는 복도로 돌아왔다.',doyunRoom:'도윤의 방을 조사한다.',harinRoom:'하린의 방을 조사한다.',archiveHall:'8층에 도착했다. 오른쪽 비밀의 방으로 향하자.',archive:'기록실 안쪽에서 박자가 들린다.'};
@@ -247,7 +247,7 @@
     function nearestObject() {
       const p=state.player;
       const objectsByLocation={
-        alley:[{x:830,y:432,label:'아파트 쪽 골목으로 가기',action:()=>enterLocation('apartmentExterior',120)}],
+        alley:[{x:830,y:505,label:'아파트 쪽 골목으로 가기',action:()=>enterLocation('apartmentExterior',120)}],
         apartmentExterior:[
           {x:72,y:455,label:'사무소 쪽 골목으로 돌아가기',action:()=>enterLocation('alley',820)},
           {x:465,y:450,label:'아파트 현관 들어가기',action:()=>enterLocation('corridor',235)}
@@ -329,7 +329,7 @@
         },art.bossPortrait);
       }else if(state.mode!=='roomChallenge')setMode('explore');}}
       const previousX=state.player.x,previousY=state.player.y;
-      if(state.mode==='explore'){const walking=keys.has('ArrowLeft')||keys.has('ArrowRight')||keys.has('ArrowUp')||keys.has('ArrowDown'),speed=190*dt,limits=({alley:[340,495],apartmentExterior:[350,495],corridor:[355,430],doyunRoom:[348,492],harinRoom:[348,492],archiveHall:[370,490],archive:[350,490]})[state.location]||[350,490];if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}if(keys.has('ArrowUp'))state.player.y-=speed;if(keys.has('ArrowDown'))state.player.y+=speed;state.player.x=Math.max(45,Math.min(915,state.player.x));state.player.y=Math.max(limits[0],Math.min(limits[1],state.player.y));state.camera=0;updateFootsteps(Math.hypot(state.player.x-previousX,state.player.y-previousY));}
+      if(state.mode==='explore'){const walking=keys.has('ArrowLeft')||keys.has('ArrowRight')||keys.has('ArrowUp')||keys.has('ArrowDown'),speed=190*dt,limits=({alley:[490,532],apartmentExterior:[350,495],corridor:[355,430],doyunRoom:[348,492],harinRoom:[348,492],archiveHall:[370,490],archive:[350,490]})[state.location]||[350,490];if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}if(keys.has('ArrowUp'))state.player.y-=speed;if(keys.has('ArrowDown'))state.player.y+=speed;state.player.x=Math.max(45,Math.min(915,state.player.x));state.player.y=Math.max(limits[0],Math.min(limits[1],state.player.y));state.camera=0;updateFootsteps(Math.hypot(state.player.x-previousX,state.player.y-previousY));}
       else updateFootsteps(0);
       if(state.mode==='boss'&&now>state.boss.nextBeat+650&&state.boss.index<state.boss.notes.length){state.boss.flash='MISS';state.boss.miss++;takeDamage();state.boss.index++;state.boss.nextBeat+=state.boss.beatMs;if(state.boss.index>=state.boss.notes.length){state.boss.index=0;state.boss.nextBeat=now+1100;toast('박자가 다시 돌아온다. 노트를 보고 계속 맞춰보자.',1900);}}
       if(state.mode==='explore')state.camera=0;
@@ -417,7 +417,7 @@
       drawLocationLabels();drawHUD();if(state.mode==='explore'){drawTutorialGuide();if(state.location==='alley'&&state.clues.size===0)drawGameplayControls();}
     }
     function drawInteractionMarkers() {
-      const map={alley:[[830,432]],apartmentExterior:[[72,455],[465,450]],corridor:[[235,410],[145,410],[480,410],[850,410],[350,414],[680,414]],doyunRoom:[[355,360],[890,470]],harinRoom:[[635,360],[88,470]],archiveHall:[[75,425],[850,405]]};
+      const map={alley:[[830,505]],apartmentExterior:[[72,455],[465,450]],corridor:[[235,410],[145,410],[480,410],[850,410],[350,414],[680,414]],doyunRoom:[[355,360],[890,470]],harinRoom:[[635,360],[88,470]],archiveHall:[[75,425],[850,405]]};
       const spots=(map[state.location]||[]).filter(([x])=>!(state.location==='corridor'&&((x===145&&state.clues.size<4)||(x===235&&state.clues.size===4))));
       spots.forEach(([x,y],i)=>{
         const bob=Math.sin(state.time*2.4+i*1.3)*3,py=y-37+bob;
@@ -429,7 +429,7 @@
     function drawFocusedObject(target){const pulse=1+Math.sin(state.time*4.6)*.16;const px=target.x,py=target.y-16;ctx.save();ctx.globalAlpha=.32;ctx.shadowColor=C.gold;ctx.shadowBlur=20;ctx.fillStyle='rgba(231,201,158,.35)';ctx.beginPath();ctx.ellipse(px,py,25*pulse,13*pulse,0,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();ctx.globalAlpha=.78;ctx.strokeStyle=C.gold;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(px,py,24*pulse,10*pulse,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     function tutorialTarget(){
       const c=state.clues,loc=state.location;
-      if(loc==='alley')return{x:830,y:432,label:'아파트 쪽으로'};
+      if(loc==='alley')return{x:830,y:505,label:'아파트 쪽으로'};
       if(loc==='apartmentExterior')return{x:465,y:450,label:'현관으로'};
       if(loc==='corridor'){
         if(!c.has('east'))return{x:350,y:414,label:'도윤에게 대화'};

@@ -38,7 +38,17 @@ function solveLights(){
   assert.equal(s.mode,'explore');
 }
 g.resetGame();g.setMode('explore');
-interact(830,432);transition();
+// The alley uses the visible pavement strip, including when keys are held.
+events.keydown({code:'ArrowUp',preventDefault(){}});
+for(let i=0;i<100;i++)g.update(.033,clock);
+events.keyup({code:'ArrowUp'});
+assert.equal(s.player.y,490,'Cannot walk up into the buildings');
+events.keydown({code:'ArrowDown',preventDefault(){}});
+for(let i=0;i<100;i++)g.update(.033,clock);
+events.keyup({code:'ArrowDown'});
+assert.equal(s.player.y,532,'Cannot walk off the bottom of the pavement');
+at(160,505);
+interact(830,505);transition();
 assert.equal(s.location,'apartmentExterior');
 interact(465,450);transition();
 assert.equal(s.location,'corridor');
