@@ -67,8 +67,8 @@
       const p=state.player.x;
       const objects=[
         {id:'desk',x:390,label:'낡은 책상',action:()=>{ addClue('clock','멈춘 시계 22:10'); say('책상 위의 기록',['시계는 22시 10분에 멈춰 있다.','현장 보고서에는 사건 시간이 22시 10분으로 적혀 있다.','그런데 두 사람의 기억은 같은 순간을 다르게 말한다.']); }},
-        {id:'a',x:720,label:'증인 A',action:()=>{ addClue('east','증인 A의 진술'); say('증인 A / 이안',['"큰 소리는 동쪽 골목에서 들렸어요."','"시계가 멈춘 뒤, 파란 불빛이 창문을 스쳤죠."']); }},
-        {id:'b',x:1030,label:'증인 B',action:()=>{ addClue('west','증인 B의 진술'); say('증인 B / 노아',['"소리는 서쪽에서 났어요. 동쪽은 조용했어요."','"파란 불빛은 사건보다 먼저 지나갔습니다."']); }},
+        {id:'a',x:720,label:'도윤 / 낮의 기억',action:()=>{ addClue('east','도윤의 낮 진술'); say('도윤 / 낮의 인격',['"큰 소리는 동쪽 골목에서 들렸어."','"시계가 멈춘 뒤, 파란 불빛이 창문을 스쳤어."','차분한 목소리. 손목의 시계는 22:10에서 멈춰 있다.']); }},
+        {id:'b',x:1030,label:'하린 / 밤의 기억',action:()=>{ addClue('west','하린의 밤 진술'); say('하린 / 밤의 인격',['"소리는 서쪽에서 났어. 동쪽은 조용했어."','"파란 불빛은 사건보다 먼저 지나갔어."','얼굴은 도윤과 같다. 옷차림과 표정만 달라 보인다.']); }},
         {id:'radio',x:1280,label:'부서진 라디오',action:()=>{ addClue('signal','라디오의 숫자'); say('부서진 라디오',['노이즈 사이로 숫자가 반복된다.','2 - 2 - 1 - 0','잠긴 기록실의 번호와 같은 패턴일지도 모른다.']); }},
         {id:'door',x:1940,label:'기록실 문',action:()=>{ if(state.clues.size<4) say('잠긴 기록실',['문에는 네 자리 숫자와 함께 희미한 메모가 남아 있다.','"기억이 겹치는 순간을 찾아라."','시계, 두 진술, 라디오 기록을 모두 확인해야 한다.']); else setMode('puzzle'); }}
       ];
@@ -121,6 +121,17 @@
       rect(-15,21,30,7,ghost?'#b9c4df':C.pink);rect(-19,5,6,30,skin);rect(13,5,6,30,skin);rect(-22,30,8,6,'#080d1a');rect(14,30,8,6,'#080d1a');
       rect(-16,52,12,19,'#080d1a');rect(4,52,12,19,'#080d1a');rect(-13,53,8,17,ghost?'#606a8a':'#293451');rect(5,53,8,17,ghost?'#606a8a':'#293451');rect(-20,70,14,6,ghost?'#7681a4':'#141a29');rect(6,70,14,6,ghost?'#7681a4':'#141a29');ctx.restore();
     }
+    function drawTwinCharacter(x,y,night=false){
+      const bob=Math.round(Math.sin(state.time*5+x*.01)*1.2), coat=night?'#8d705f':'#46547a', shirt=night?'#815577':'#d8c8dc', skin='#ddbaa7', hair='#302a42';
+      ctx.save();ctx.globalAlpha=.35;rect(x-24,y+70,48,6,'#090812');ctx.globalAlpha=1;ctx.translate(x,y+bob);
+      // Same face and hair silhouette, with a day vest or a loose night jacket.
+      rect(-20,-5,40,61,'#14111d');rect(-16,-2,32,54,coat);rect(-10,4,20,35,shirt);rect(-18,2,6,38,night?'#b3927d':'#333e61');
+      rect(-16,-28,32,25,'#17131f');rect(-12,-24,24,20,skin);rect(-18,-31,36,9,hair);rect(-13,-36,28,8,hair);rect(-20,-25,8,17,hair);rect(12,-25,8,14,hair);
+      rect(-8,-15,5,4,'#34283b');rect(6,-15,5,4,'#34283b');rect(1,-5,4,3,'#9d7181');
+      if(night){rect(15,-22,11,9,'#302a42');rect(19,-21,7,7,C.pink);rect(-14,21,28,7,'#d0ad9d');}
+      else{rect(-15,20,30,7,'#d7c4d4');rect(-2,22,4,4,C.pink);}
+      rect(-17,52,13,19,'#17131f');rect(4,52,13,19,'#17131f');rect(-14,54,8,15,'#343047');rect(6,54,8,15,'#343047');rect(-20,70,15,6,'#17131f');rect(5,70,15,6,'#17131f');ctx.restore();
+    }
     function drawPixelEnemy(x,y){const pulse=1+Math.sin(state.time*5)*.04;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.25;rect(-35,69,70,7,C.pink);ctx.globalAlpha=1;rect(-28,-6,56,66,'#12172b');rect(-23,-1,46,55,'#5d658a');rect(-17,7,34,29,'#a1a8c9');rect(-11,13,7,7,C.pink);rect(6,13,7,7,C.cyan);rect(-31,10,8,34,C.pink);rect(23,10,8,34,C.cyan);rect(-17,44,34,7,'#8a6591');rect(-25,54,17,18,'#363d60');rect(8,54,17,18,'#363d60');ctx.restore();}
     function drawBossEntity(x,y){const pulse=1+Math.sin(state.time*3)*.06;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.16;rect(-74,-22,148,118,C.cyan);ctx.globalAlpha=1;rect(-48,0,96,82,'#0b1225');rect(-38,8,76,62,'#35456b');rect(-28,-17,56,28,'#596e9a');rect(-23,20,15,13,C.pink);rect(8,20,15,13,C.cyan);rect(-38,43,76,8,'#9a79b5');rect(-64,14,22,11,C.pink);rect(42,14,22,11,C.cyan);rect(-41,74,25,13,'#263555');rect(16,74,25,13,'#263555');ctx.restore();}
 
@@ -148,14 +159,14 @@
       for(let x=90;x<2350;x+=96){rect(x,411,48,4,'#36415b');rect(x+48,416,48,3,'#1c263d');}rect(80,270,210,8,'#0f1524');rect(870,270,190,8,'#0f1524');rect(1610,270,280,8,'#0f1524');
       // desk and evidence props
       rect(350,340,95,58,'#654b4f');rect(338,396,12,40,'#3a2b3a');rect(426,396,12,40,'#3a2b3a');rect(368,323,54,18,'#8d6d63');rect(389,306,18,18,C.gold);rect(375,354,18,5,C.cyan);rect(404,354,24,5,C.pink);
-      drawPixelCharacter(720,345,1,false);drawPixelCharacter(1030,345,-1,true);rect(698,314,47,5,'#9b78b8');rect(1007,314,47,5,C.cyan);
+      drawTwinCharacter(720,345,false);drawTwinCharacter(1030,345,true);rect(698,314,47,5,'#d1bfd8');rect(1007,314,47,5,C.pink);
       rect(1255,338,53,43,'#515b72');rect(1262,346,39,14,'#101726');rect(1268,366,7,7,C.pink);rect(1280,366,7,7,C.cyan);rect(1292,366,7,7,C.gold);
       if(!state.enemyDefeated){rect(1460,254,105,12,'#303b5a');drawPixelEnemy(1580,330);}else{rect(1545,403,74,7,'#57637e');}
       rect(1870,156,180,260,'#152035');rect(1900,180,120,236,'#394863');rect(1922,206,75,90,'#182238');rect(1912,318,96,12,C.gold);rect(1942,344,9,18,C.gold);rect(2058,214,58,140,'#202c48');rect(2070,232,34,10,C.pink);rect(2070,255,34,10,C.cyan);
       if(state.puzzle.solved){rect(2148,118,218,296,'#0d1321');for(let i=0;i<5;i++)rect(2170+i*36,168,18,205,i%2?C.cyan:'#31425d');}
       if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(2250,305);drawPixelCharacter(state.player.x,state.player.y,state.player.facing,false);ctx.restore();drawWorldLabels(cam);drawHUD();
     }
-    function drawWorldLabels(cam){const labels=[['사무소',160,105],['책상 / 22:10',345,290],['증인 A',690,290],['증인 B',995,290],['라디오',1248,290],['기록실',1910,138]];for(const [s,x,y] of labels)text(s,x-cam,y,12,C.muted);const near=state.mode==='explore'&&nearestObject();if(near){panel(near.x-cam-65,248,130,28,'#111a2c','#4d5e80');text('E  '+near.label,near.x-cam,267,12,C.gold,'center');}}
+    function drawWorldLabels(cam){const labels=[['도윤의 사무소',160,105],['책상 / 22:10',345,290],['도윤 · 낮',690,290],['하린 · 밤',995,290],['라디오',1248,290],['기록실',1910,138]];for(const [s,x,y] of labels)text(s,x-cam,y,12,C.muted);const near=state.mode==='explore'&&nearestObject();if(near){panel(near.x-cam-76,248,152,28,'#211b2d',C.paper);text('E  '+near.label,near.x-cam,267,11,C.gold,'center');}}
     function drawHUD(){
       panel(18,16,304,67,'rgba(11,16,29,.94)',C.paper);rect(30,28,5,31,C.cyan);text('CASE 01 / THE STOPPED CLOCK',46,38,12,C.cyan);text(`단서 ${state.clues.size}/4`,46,61,13,C.text);for(let i=0;i<4;i++)rect(112+i*15,53,10,10,i<state.clues.size?C.gold:'#343d55');text('HP',190,61,11,C.muted);for(let i=0;i<state.player.maxHp;i++)rect(218+i*17,53,12,9,i<state.player.hp?C.pink:'#3a4054');panel(748,16,194,38,'rgba(11,16,29,.82)',C.paper);text(state.mode==='boss'?'RECORD ROOM / SYNC':'NIGHT SHIFT / 22:10',845,40,11,state.mode==='boss'?C.cyan:C.muted,'center');if(state.toast&&performance.now()<state.toastUntil){panel(250,478,460,36,'#111a2c',C.paper);text(state.toast,480,501,13,C.text,'center');}
     }
@@ -193,10 +204,10 @@
     function drawEvidence(){
       if(state.resumeMode==='dialogue')drawDialogue();else if(state.resumeMode==='puzzle')drawPuzzle();else if(state.resumeMode==='combat')drawCombat();else if(state.resumeMode==='boss')drawBoss();else drawWorld();
       rect(0,0,W,H,'rgba(5,8,15,.64)'); panel(86,72,788,400,'#131e35',C.paper); rect(106,92,748,54,'#e0c59c'); text('CASE FILE 01 / EVIDENCE BOARD',480,118,19,'#352b37','center'); text('기억이 엇갈린 지점을 단서로 비교한다',480,137,11,'#705850','center');
-      const cards=[['clock','22:10','멈춘 시계','사건 시간'],['east','EAST','증인 A / 이안','큰 소리는 동쪽'],['west','WEST','증인 B / 노아','소리는 서쪽'],['signal','2 2 1 0','라디오 신호','기록실 잠금 번호']];
+      const cards=[['clock','22:10','멈춘 시계','사건 시간'],['east','EAST','도윤 / 낮의 기억','큰 소리는 동쪽'],['west','WEST','하린 / 밤의 기억','소리는 서쪽'],['signal','2 2 1 0','라디오 신호','기록실 잠금 번호']];
       cards.forEach((card,i)=>{const x=122+(i%2)*370,y=176+Math.floor(i/2)*112,active=state.clues.has(card[0]);panel(x,y,340,90,active?'#253656':'#182238',active?C.cyan:'#435171');rect(x+16,y+16,88,57,active?'#d9c29e':'#2c3854');text(active?card[1]:'—',x+60,y+51,19,active?'#392f39':'#71809e','center');text(card[2],x+124,y+33,13,active?C.text:C.muted);text(active?card[3]:'아직 조사하지 않음',x+124,y+57,11,active?C.paper:'#64728f');});
       const contradiction=state.clues.has('east')&&state.clues.has('west');
-      if(contradiction){rect(122,410,716,2,C.pink);text('CONTRADICTION FOUND',140,436,12,C.pink);text('동쪽과 서쪽의 진술이 충돌한다. 사건은 한 사람의 기억만으로 설명되지 않는다.',140,456,12,C.text);}
+      if(contradiction){rect(122,410,716,2,C.pink);text('SAME FACE / DIFFERENT MEMORY',140,436,12,C.pink);text('도윤과 하린은 같은 얼굴이다. 낮과 밤의 기억이 서로 다른 방향을 가리킨다.',140,456,12,C.text);}
       else{text('단서를 더 모으면 진술의 모순이 드러난다.',140,438,12,C.muted);}
       text('TAB 닫기',830,486,11,C.gold,'right');
     }
