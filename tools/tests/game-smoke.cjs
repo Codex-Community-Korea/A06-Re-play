@@ -28,7 +28,7 @@ const sandbox = {
   requestAnimationFrame: () => {}
 };
 // 테스트에서만 내부 상태에 접근합니다. 게임 파일은 변경하지 않습니다.
-const instrumented = script.replace(/\}\)\(\);\s*$/, 'globalThis.testGame = { state, update }; })();');
+const instrumented = script.replace(/\}\)\(\);\s*$/, 'globalThis.testGame = { state, update, enterLocation }; })();');
 assert.notEqual(instrumented, script, '게임 초기화 구조를 확인하세요.');
 vm.runInNewContext(instrumented, sandbox, { timeout: 2000 });
 const { state, update } = sandbox.testGame;
@@ -99,4 +99,19 @@ press('KeyP');
 assert.equal(state.mode, 'pause');
 press('KeyP');
 assert.equal(state.mode, 'explore');
+// First entry requires restoring the lights, and a failed attempt can be retried.
+sandbox.testGame.enterLocation('doyunRoom',145);
+assert.equal(state.mode,'roomChallenge');
+const first=state.lightChallenge.order[0];
+press('Key'+(['A','S','W','D'].find(k=>k!==first)));
+assert.equal(state.lightChallenge.failed,true);
+press('Enter');
+assert.equal(state.lightChallenge.failed,false);
+const order=[...state.lightChallenge.order];
+for(const letter of order) press('Key'+letter);
+assert.equal(state.mode,'explore');
+assert.ok(state.roomLights.doyunRoom);
+sandbox.testGame.enterLocation('corridor',135);
+sandbox.testGame.enterLocation('doyunRoom',145);
+assert.equal(state.mode,'explore');
 process.stdout.write('게임 진행 점검 통과\n');

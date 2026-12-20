@@ -41,6 +41,7 @@
       player:{x:160,y:382,hp:10,maxHp:10,facing:1,invulnerableUntil:0}, clues:new Set(),
       enemyDefeated:false, bossDefeated:false, dialogue:null, dialogueIndex:0,
       toast:'', toastUntil:0, puzzle:{input:'',solved:false,answer:'2210'},
+      roomLights:{}, lightChallenge:null,
       combat:{pattern:['ArrowRight','ArrowLeft','ArrowDown'],index:0,enemyHp:3,enemyMax:3,nextAt:0,flash:''},
       boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:950,hit:0,miss:0,flash:''},
       fx:{hitAt:0,missAt:0,pulse:0,shake:0}, audio:null
@@ -70,6 +71,7 @@
       state.mode='explore'; state.resumeMode='explore'; state.location='alley'; state.time=0; state.last=performance.now(); state.camera=0; state.runStartedAt=performance.now(); state.endReason='';
       state.player={x:160,y:382,hp:10,maxHp:10,facing:1,invulnerableUntil:0}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
+      state.roomLights={}; state.lightChallenge=null;
       state.puzzle={input:'',solved:false,answer:'2210'};
       state.combat={pattern:['ArrowRight','ArrowLeft','ArrowDown'],index:0,enemyHp:3,enemyMax:3,nextAt:performance.now()+1300,flash:''};
       state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1500,beatMs:950,hit:0,miss:0,flash:''};
@@ -83,9 +85,47 @@
     function enterLocation(location,x=150){
       if(state.location!==location) playDoorTransition();
       state.location=location;state.player.x=x;state.player.y=382;state.camera=0;setMode('explore');
+      if(['doyunRoom','harinRoom'].includes(location) && !state.roomLights[location]) startRoomLights();
       const names={alley:'골목으로 나왔다.',entrance:'아파트 입구에 들어섰다.',corridor:'복도 끝까지 살펴보자.',doyunRoom:'도윤의 방을 조사한다.',harinRoom:'하린의 방을 조사한다.',archive:'기록실 안쪽에서 박자가 들린다.'};
       toast(names[location]||'',1900);
       if(location==='archive'&&state.puzzle.solved&&!state.bossDefeated){setMode('boss');state.boss.nextBeat=performance.now()+1700;}
+    }
+    function shuffle(values) {
+      const result=[...values];
+      for(let i=result.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [result[i],result[j]]=[result[j],result[i]];
+      }
+      return result;
+    }
+    function startRoomLights() {
+      const letters=['A','S','W','D'];
+      const slots=shuffle([210,385,560,735]);
+      const buttons=letters.map((letter,i)=>({
+        letter, x:slots[i]+Math.round(Math.random()*24-12),
+        y:155+Math.floor(Math.random()*150)
+      }));
+      state.lightChallenge={buttons,order:shuffle(letters),index:0,
+        deadline:performance.now()+6000,failed:false};
+      keys.clear(); setMode('roomChallenge');
+    }
+    function handleRoomLights(code) {
+      const c=state.lightChallenge;
+      if(code==='Escape') {enterLocation('corridor',state.location==='doyunRoom'?135:825);return;}
+      if(c.failed) {if(code==='Enter')startRoomLights();return;}
+      if(performance.now()>=c.deadline) {c.failed=true;return;}
+      const letter={KeyA:'A',KeyS:'S',KeyW:'W',KeyD:'D'}[code];
+      if(!letter) return;
+      if(letter!==c.order[c.index]) {c.failed=true;beep(110,.1,'sawtooth');return;}
+      beep(440+c.index*110,.07,'sine');
+      c.index++;
+      if(c.index===c.order.length) {
+        const last=c.buttons.find(b=>b.letter===letter);
+        state.roomLights[state.location]={hintX:last.x,hintY:last.y};
+        state.lightChallenge=null; setMode('explore');
+        toast('불이 켜졌다. 빛이 닿은 곳의 물건을 조사하자.',2800);
+        beep(880,.16,'sine');
+      }
     }
     function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
     function beep(freq,duration,type='sine') { if(!state.audio) return; const o=state.audio.createOscillator(), g=state.audio.createGain(); o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(.035,state.audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,state.audio.currentTime+duration); o.connect(g); g.connect(state.audio.destination); o.start(); o.stop(state.audio.currentTime+duration); }
@@ -172,13 +212,13 @@
           {x:480,label:state.puzzle.solved?'기록실로 들어가기':'기록실 잠금 장치',action:()=>{if(state.clues.size<4)say('잠긴 기록실',['두 방의 진술과 라디오 기록을 모두 확인해야 한다.','엇갈린 기억의 공통된 시간을 찾아보자.']);else if(!state.enemyDefeated)say('복도는 조용하다',['먼저 골목에 남은 기억의 잔상을 정리해야 한다.','방을 나와 다시 골목을 확인하자.']);else if(!state.puzzle.solved)setMode('puzzle');else enterLocation('archive',145);}}
         ],
         doyunRoom:[
-          {x:355,label:'멈춘 시계 조사',action:()=>{addClue('clock','멈춘 시계 22:10');say('책상 위의 기록',['시계는 22시 10분에 멈춰 있다.','현장 보고서의 사건 시간과 같다.','두 사람의 기억은 같은 순간을 다르게 말한다.']);}},
+          {x:state.roomLights.doyunRoom?.hintX??355,label:'멈춘 시계 조사',action:()=>{addClue('clock','멈춘 시계 22:10');say('책상 위의 기록',['시계는 22시 10분에 멈춰 있다.','현장 보고서의 사건 시간과 같다.','두 사람의 기억은 같은 순간을 다르게 말한다.']);}},
           {x:630,label:'도윤의 진술 조사',action:()=>{addClue('east','도윤의 낮 진술');say('도윤 / 낮의 인격',['"큰 소리는 동쪽 골목에서 들렸어."','"시계가 멈춘 뒤, 파란 불빛이 창문을 스쳤어."','차분한 목소리. 손목의 시계는 22:10에서 멈춰 있다.']);}},
           {x:88,label:'복도로 나가기',action:()=>enterLocation('corridor',260)}
         ],
         harinRoom:[
           {x:345,label:'하린의 진술 조사',action:()=>{addClue('west','하린의 밤 진술');say('하린 / 밤의 인격',['"소리는 서쪽에서 났어. 동쪽은 조용했어."','"파란 불빛은 사건보다 먼저 지나갔어."','얼굴은 도윤과 같다. 옷차림과 표정만 달라 보인다.']);}},
-          {x:625,label:'라디오 조사',action:()=>{addClue('signal','라디오의 숫자');say('부서진 라디오',['노이즈 사이로 숫자가 반복된다.','2 - 2 - 1 - 0','잠긴 기록실의 번호와 같은 패턴일지도 모른다.']);}},
+          {x:state.roomLights.harinRoom?.hintX??625,label:'라디오 조사',action:()=>{addClue('signal','라디오의 숫자');say('부서진 라디오',['노이즈 사이로 숫자가 반복된다.','2 - 2 - 1 - 0','잠긴 기록실의 번호와 같은 패턴일지도 모른다.']);}},
           {x:88,label:'복도로 나가기',action:()=>enterLocation('corridor',680)}
         ],
         archive:[{x:86,label:'복도로 나가기',action:()=>enterLocation('corridor',830)}]
@@ -203,6 +243,10 @@
     }
     window.addEventListener('keydown',e=>{
       const k=e.code; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','Tab'].includes(k)) e.preventDefault();
+      if(state.mode==='roomChallenge') {
+        if(!e.repeat) handleRoomLights(k);
+        return;
+      }
       if(k==='KeyP'&&state.mode!=='title'&&state.mode!=='ending'&&state.mode!=='gameover'){if(state.mode==='pause')setMode(state.resumeMode);else{state.resumeMode=state.mode;setMode('pause');}return;}
       if(k==='Tab'&&state.mode!=='title'&&state.mode!=='ending'&&state.mode!=='gameover'){if(state.mode==='evidence')setMode(state.resumeMode);else{state.resumeMode=state.mode;setMode('evidence');}return;}
       if(k==='Enter'||k==='Space'){if(state.mode==='title'||state.mode==='ending'||state.mode==='gameover')resetGame();else if(state.mode==='dialogue')advanceDialogue();return;}
@@ -215,6 +259,7 @@
 
     function update(dt,now){
       state.time+=dt; state.fx.shake=Math.max(0,state.fx.shake-dt*2.4); state.fx.pulse=Math.max(0,state.fx.pulse-dt*2.6);
+      if(state.mode==='roomChallenge' && now>=state.lightChallenge.deadline) state.lightChallenge.failed=true;
       const previousX=state.player.x;
       if(state.mode==='explore'){const speed=190*dt;if(keys.has('ArrowLeft')){state.player.x-=speed;state.player.facing=-1;}if(keys.has('ArrowRight')){state.player.x+=speed;state.player.facing=1;}state.player.x=Math.max(80,Math.min(880,state.player.x));state.camera=0;updateFootsteps(Math.abs(state.player.x-previousX));if(state.location==='alley'&&state.clues.size>=4&&!state.enemyDefeated&&state.player.x>755){state.player.x=690;setMode('combat');state.combat.index=0;state.combat.enemyHp=3;state.combat.nextAt=now+1700;}}
       else updateFootsteps(0);
@@ -268,8 +313,16 @@
         panel(750,91,128,30,'rgba(22,18,32,.82)',C.pink);text('202 · 하린',814,112,11,C.pink,'center');
         if(state.clues.size>=4&&art.recordDoor.complete&&art.recordDoor.naturalWidth){ctx.drawImage(art.recordDoor,420,150,120,164);text('기록실 2210',480,138,12,C.gold,'center');}
       }
-      if(state.location==='doyunRoom'&&state.clues.has('clock'))text('22:10',355,280,11,C.gold,'center');
-      if(state.location==='harinRoom'&&art.radio.complete&&art.radio.naturalWidth)ctx.drawImage(art.radio,594,316,83,75);
+      if(state.location==='doyunRoom' && state.roomLights.doyunRoom) {
+        const {hintX:x,hintY:y}=state.roomLights.doyunRoom;
+        panel(x-22,y-20,44,40,'#735c65',C.gold);
+        text(state.clues.has('clock')?'22:10':'◷',x,y+7,18,C.gold,'center');
+      }
+      if(state.location==='harinRoom' && state.roomLights.harinRoom) {
+        const {hintX:x,hintY:y}=state.roomLights.harinRoom;
+        if(art.radio.complete&&art.radio.naturalWidth)ctx.drawImage(art.radio,x-40,y-37,80,75);
+        else {panel(x-26,y-17,52,34,'#39415b',C.pink);text('RADIO',x,y+6,10,C.cyan,'center');}
+      }
       if(state.mode==='combat')drawPixelEnemy(800,331);
       if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(800,300);
       const walking=state.mode==='explore'&&(keys.has('ArrowLeft')||keys.has('ArrowRight'));
@@ -280,6 +333,33 @@
       const names={alley:'NIGHT ALLEY',entrance:'APARTMENT / ENTRY',corridor:'2F / CORRIDOR',doyunRoom:'ROOM 201 / DOYUN',harinRoom:'ROOM 202 / HARIN',archive:'RECORD ROOM'};
       panel(18,94,207,32,'rgba(12,15,27,.82)',C.paper);text(names[state.location]||'NIGHT ALLEY',32,115,11,C.cyan);
       const near=state.mode==='explore'&&nearestObject();if(near){const x=Math.max(94,Math.min(W-94,near.x));panel(x-103,246,206,32,'rgba(20,18,31,.92)',C.paper);text('E  '+near.label,x,267,11,C.gold,'center');}
+    }
+    function drawRoomChallenge() {
+      const c=state.lightChallenge;
+      rect(0,0,W,H,'#060711');
+      text('暗  /  조명 복구',W/2,66,23,C.paper,'center');
+      text('빛나는 버튼의 글자를 제한 시간 안에 누르세요.',W/2,96,15,C.muted,'center');
+      const remaining=Math.max(0,c.deadline-performance.now());
+      rect(250,114,460,5,'#29283c');
+      rect(250,114,460*remaining/6000,5,c.failed?C.red:C.cyan);
+      c.buttons.forEach(b=>{
+        const pos=c.order.indexOf(b.letter), active=!c.failed&&pos===c.index;
+        const done=pos<c.index;
+        if(active) {
+          rect(b.x-42,b.y-42,84,84,'#263e49');
+          rect(b.x-35,b.y-35,70,70,'#385866');
+        }
+        panel(b.x-27,b.y-27,54,54,active?'#86dfd0':done?'#293e43':'#141524',
+          active?C.cyan:done?'#4f7774':'#323247');
+        text(b.letter,b.x,b.y+9,25,active?'#14252a':done?C.cyan:'#66667e','center');
+      });
+      if(c.failed) {
+        text('조명 복구 실패',W/2,463,20,C.red,'center');
+        text('ENTER 다시 시도  ·  ESC 나가기',W/2,491,14,C.paper,'center');
+      } else {
+        text(`${c.index}/4  ·  ${(remaining/1000).toFixed(1)}초`,W/2,466,16,C.cyan,'center');
+        text('ESC 방 나가기',W/2,494,12,C.muted,'center');
+      }
     }
 
     function drawBackground(cam){
@@ -375,7 +455,12 @@
     function drawEnd(title,subtitle,color){if(art.endingBg.complete&&art.endingBg.naturalWidth)ctx.drawImage(art.endingBg,0,0,W,H);else rect(0,0,W,H,'#171321');rect(0,0,W,H,'rgba(18,14,29,.48)');rect(74,70,812,398,'rgba(39,33,54,.92)');ctx.strokeStyle=C.paper;ctx.lineWidth=2;ctx.strokeRect(75,71,810,396);rect(104,101,180,29,C.paper);text(title==='CASE CLOSED'?'CASE REPORT':'SIGNAL LOST',194,121,12,'#382d37','center');text(title,480,190,48,color,'center');wrap(subtitle,250,260,460,28,17,C.text);if(title==='CASE CLOSED'){rect(222,313,516,2,C.paper);const elapsed=Math.max(0,Math.floor((performance.now()-state.runStartedAt)/1000)),minutes=String(Math.floor(elapsed/60)).padStart(2,'0'),seconds=String(elapsed%60).padStart(2,'0');text(`단서 ${state.clues.size}/4`,292,344,13,C.text,'center');text(`SYNC ${state.boss.hit}/10`,426,344,13,C.cyan,'center');text(`체력 ${state.player.hp}/${state.player.maxHp}`,560,344,13,C.pink,'center');text(`기록 시간 ${minutes}:${seconds}`,692,344,13,C.paper,'center');}else{text(state.endReason||'기록은 아직 잠긴 채다.',480,332,13,C.muted,'center');}text('ENTER / CLICK TO REPLAY',480,408,14,C.gold,'center');}
     function drawScreenFX(){ctx.save();ctx.globalAlpha=.045;for(let y=0;y<H;y+=4)rect(0,y,W,1,'#d4e4ff');ctx.globalAlpha=.035;for(let i=0;i<80;i++){const x=(i*83+Math.floor(state.time*60))%W,y=(i*47)%H;rect(x,y,2,2,C.paper);}ctx.globalAlpha=.15;const v=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,560);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);ctx.restore();}
     function render(){ctx.clearRect(0,0,W,H);if(state.mode==='title')drawTitle();else if(state.mode==='explore')drawWorld();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='puzzle')drawPuzzle();else if(state.mode==='combat')drawCombat();else if(state.mode==='boss')drawBoss();else if(state.mode==='pause')drawPause();else if(state.mode==='evidence')drawEvidence();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();}
-    function loop(now){const dt=Math.min(.033,(now-state.last)/1000||0);state.last=now;update(dt,now);render();requestAnimationFrame(loop);}
+    function loop(now){
+      const dt=Math.min(.033,(now-state.last)/1000||0);
+      state.last=now; update(dt,now);
+      if(state.mode==='roomChallenge') drawRoomChallenge(); else render();
+      requestAnimationFrame(loop);
+    }
     requestAnimationFrame(loop);
   })();
   </script>
