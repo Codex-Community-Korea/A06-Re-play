@@ -41,7 +41,7 @@
       player:{x:160,y:382,hp:10,maxHp:10,facing:1,invulnerableUntil:0}, clues:new Set(),
       enemyDefeated:false, bossDefeated:false, dialogue:null, dialogueIndex:0,
       toast:'', toastUntil:0, puzzle:{input:'',solved:false,answer:'2210'},
-      combat:{pattern:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],index:0,enemyHp:5,enemyMax:5,nextAt:0,flash:''},
+      combat:{pattern:['ArrowRight','ArrowLeft','ArrowDown'],index:0,enemyHp:3,enemyMax:3,nextAt:0,flash:''},
       boss:{notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:0,beatMs:950,hit:0,miss:0,flash:''},
       fx:{hitAt:0,missAt:0,pulse:0,shake:0}, audio:null
     };
@@ -62,7 +62,7 @@
       state.player={x:160,y:382,hp:10,maxHp:10,facing:1,invulnerableUntil:0}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
       state.puzzle={input:'',solved:false,answer:'2210'};
-      state.combat={pattern:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowLeft'],index:0,enemyHp:5,enemyMax:5,nextAt:performance.now()+1300,flash:''};
+      state.combat={pattern:['ArrowRight','ArrowLeft','ArrowDown'],index:0,enemyHp:3,enemyMax:3,nextAt:performance.now()+1300,flash:''};
       state.boss={notes:['ArrowLeft','ArrowUp','ArrowRight','ArrowDown','ArrowRight','ArrowUp','ArrowLeft','ArrowDown','ArrowUp','ArrowRight'],index:0,nextBeat:performance.now()+1500,beatMs:950,hit:0,miss:0,flash:''};
       state.fx={hitAt:0,missAt:0,pulse:0,shake:0}; ensureAudio(); beep(220, .05, 'sine');
     }
@@ -144,6 +144,18 @@
       rect(-17,52,13,19,'#17131f');rect(4,52,13,19,'#17131f');rect(-14,54,8,15,'#343047');rect(6,54,8,15,'#343047');rect(-20,70,15,6,'#17131f');rect(5,70,15,6,'#17131f');ctx.restore();
     }
     function drawArtSprite(image,x,groundY,width,height,flip=1,alpha=1){if(!image.complete||!image.naturalWidth)return false;ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,0);ctx.scale(flip,1);ctx.drawImage(image,-width/2,groundY-height,width,height);ctx.restore();return true;}
+    function drawAnimatedSprite(image,x,groundY,width,height,flip=1,walking=false,phase=0){
+      if(!image.complete||!image.naturalWidth)return false;
+      const stride=state.time*11+phase;
+      const lift=walking?Math.abs(Math.sin(stride))*2.4:Math.sin(state.time*2.2+phase)*1.15;
+      const lean=walking?Math.sin(stride)*.035:Math.sin(state.time*1.4+phase)*.008;
+      const squash=walking?1-Math.max(0,Math.cos(stride))*.022:1;
+      ctx.save();ctx.translate(x,groundY);ctx.rotate(lean);ctx.scale(flip*squash,1/squash);
+      ctx.globalAlpha=.28;ctx.fillStyle='#0b0a13';ctx.beginPath();ctx.ellipse(0,1,width*.31,4+lift*.25,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+      ctx.drawImage(image,-width/2,-height-lift,width,height);
+      if(walking&&Math.cos(stride)>.88){ctx.globalAlpha=.24;rect(-width*.62,-1,5,2,C.paper);rect(width*.36,-3,3,2,C.paper);ctx.globalAlpha=1;}
+      ctx.restore();return true;
+    }
     function drawPixelEnemy(x,y){const pulse=1+Math.sin(state.time*5)*.04;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.globalAlpha=.3;rect(-38,69,76,7,C.pink);ctx.restore();if(!drawArtSprite(art.echoSprite,x,y+75,58,112))drawTwinCharacter(x,y,-1,true);}
     function drawBossEntity(x,y){const pulse=1+Math.sin(state.time*3)*.035;ctx.save();ctx.globalAlpha=.18;ctx.translate(x,y);ctx.scale(pulse,1);rect(-83,-125,166,140,C.cyan);ctx.restore();if(!drawArtSprite(art.echoSprite,x,y+94,92,150,.92,.95)){ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);rect(-48,0,96,82,'#0b1225');rect(-38,8,76,62,'#35456b');rect(-28,-17,56,28,'#596e9a');rect(-23,20,15,13,C.pink);rect(8,20,15,13,C.cyan);rect(-38,43,76,8,'#9a79b5');ctx.restore();}}
 
@@ -181,12 +193,12 @@
       if(art.roomNight.complete&&art.roomNight.naturalWidth)ctx.drawImage(art.roomNight,1800,76,600,339);
       // desk and evidence props
       rect(350,340,95,58,'#654b4f');rect(338,396,12,40,'#3a2b3a');rect(426,396,12,40,'#3a2b3a');rect(368,323,54,18,'#8d6d63');rect(389,306,18,18,C.gold);rect(375,354,18,5,C.cyan);rect(404,354,24,5,C.pink);
-      if(!drawArtSprite(art.doyunSprite,720,414,48,116))drawTwinCharacter(720,345,false);if(!drawArtSprite(art.harinSprite,1030,414,52,116))drawTwinCharacter(1030,345,true);rect(698,314,47,5,'#d1bfd8');rect(1007,314,47,5,C.pink);
+      if(!drawAnimatedSprite(art.doyunSprite,720,414,48,116,1,false,.4))drawTwinCharacter(720,345,false);if(!drawAnimatedSprite(art.harinSprite,1030,414,50,116,1,false,1.8))drawTwinCharacter(1030,345,true);rect(698,314,47,5,'#d1bfd8');rect(1007,314,47,5,C.pink);
       rect(1255,338,53,43,'#515b72');rect(1262,346,39,14,'#101726');rect(1268,366,7,7,C.pink);rect(1280,366,7,7,C.cyan);rect(1292,366,7,7,C.gold);
       if(!state.enemyDefeated){rect(1460,254,105,12,'#303b5a');drawPixelEnemy(1580,330);}else{rect(1545,403,74,7,'#57637e');}
       rect(1870,156,180,260,'#152035');rect(1900,180,120,236,'#394863');rect(1922,206,75,90,'#182238');rect(1912,318,96,12,C.gold);rect(1942,344,9,18,C.gold);rect(2058,214,58,140,'#202c48');rect(2070,232,34,10,C.pink);rect(2070,255,34,10,C.cyan);
       if(state.puzzle.solved){rect(2148,118,218,296,'#0d1321');for(let i=0;i<5;i++)rect(2170+i*36,168,18,205,i%2?C.cyan:'#31425d');}
-      if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(2250,305);if(!drawArtSprite(art.detectiveSprite,state.player.x,state.player.y+32,62,126,state.player.facing))drawPixelCharacter(state.player.x,state.player.y,state.player.facing,false);ctx.restore();drawWorldLabels(cam);drawHUD();
+      if(state.mode==='boss'&&!state.bossDefeated)drawBossEntity(2250,305);const playerWalking=state.mode==='explore'&&(keys.has('ArrowLeft')||keys.has('ArrowRight'));if(!drawAnimatedSprite(art.detectiveSprite,state.player.x,state.player.y+32,60,138,state.player.facing,playerWalking))drawPixelCharacter(state.player.x,state.player.y,state.player.facing,false);ctx.restore();drawWorldLabels(cam);drawHUD();
     }
     function drawWorldLabels(cam){const labels=[['도윤의 사무소',160,105],['책상 / 22:10',345,290],['도윤 · 낮',690,290],['하린 · 밤',995,290],['라디오',1248,290],['기록실',1910,138]];for(const [s,x,y] of labels)text(s,x-cam,y,12,C.muted);const near=state.mode==='explore'&&nearestObject();if(near){panel(near.x-cam-76,248,152,28,'#211b2d',C.paper);text('E  '+near.label,near.x-cam,267,11,C.gold,'center');}}
     function drawHUD(){
