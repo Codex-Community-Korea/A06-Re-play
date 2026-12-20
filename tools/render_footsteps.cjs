@@ -7,20 +7,27 @@ fs.mkdirSync(dir,{recursive:true});
 let seed=371;
 function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2147483648-1;}
 for(const surface of ['indoor','wet']) for(let variant=0;variant<4;variant++){
-  const wet=surface==='wet', duration=.26, count=Math.floor(rate*duration);
+  const wet=surface==='wet', duration=.19, count=Math.floor(rate*duration);
   const samples=new Float32Array(count);
-  let low=0, grit=0;
+  let low=0;
+  function impact(t, pitch, strength) {
+    if(t<0) return 0;
+    const attack=Math.min(1,t/.0015);
+    const body=Math.sin(tau*pitch*t)*Math.exp(-t*48)
+      +.32*Math.sin(tau*pitch*2.13*t)*Math.exp(-t*72)
+      +.12*Math.sin(tau*pitch*3.41*t)*Math.exp(-t*95);
+    return strength*attack*body;
+  }
   for(let i=0;i<count;i++){
     const t=i/rate, n=noise();
-    low+=.075*(n-low); grit+=.3*(n-grit);
-    const attack=Math.min(1,t/.002), pitch=78+variant*4;
-    const thud=Math.sin(tau*(pitch*t+1.3*(1-Math.exp(-t/.025))))*Math.exp(-t*32);
-    const scrape=(n-grit)*Math.exp(-t*25)*.24;
-    const heel=t>.047 ? Math.sin(tau*112*(t-.047))*Math.exp(-(t-.047)*65)*.2 : 0;
-    const splash=wet && t>.035
-      ? (n-low)*Math.exp(-(t-.035)*21)*.19 : 0;
-    samples[i]=(thud*.62+low*Math.exp(-t*18)*.8+scrape+heel+splash)*attack
-      *Math.min(1,(duration-t)/.025);
+    low+=.22*(n-low);
+    // A heel landing followed by the sole settling on the floor.
+    const heel=impact(t,105+variant*3,.74);
+    const sole=impact(t-(.052+variant*.002),155+variant*4,.36);
+    const click=(n-low)*Math.exp(-t*380)*.065*Math.min(1,t/.001);
+    const water=wet && t>.055
+      ? low*Math.exp(-(t-.055)*85)*.055 : 0;
+    samples[i]=(heel+sole+click+water)*Math.min(1,(duration-t)/.018);
   }
   let peak=0;for(const v of samples)peak=Math.max(peak,Math.abs(v));
   const out=Buffer.alloc(44+count*2);
