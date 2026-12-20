@@ -28,7 +28,7 @@ const g=sandbox.gameTest,s=g.state;
 function key(code){events.keydown({code,repeat:false,preventDefault(){}});events.keyup({code});}
 function at(x,y){s.player.x=x;s.player.y=y;}
 function transition(){assert.equal(s.mode,'transition');clock=s.transition.start+s.transition.duration+1;g.update(0,clock);g.render();}
-function dialogue(){let guard=20;while(s.mode==='dialogue'&&guard-->0)key('KeyE');assert(guard>0);}
+function dialogue(){let guard=40;while(s.mode==='dialogue'&&guard-->0)key('KeyE');assert(guard>0);}
 function interact(x,y){at(x,y);key('KeyE');}
 function finishPowerIntro(){
   assert.equal(s.mode,'roomPowerIntro');
@@ -99,6 +99,8 @@ at(235,410);assert.equal(g.nearestObject(),null,'Outside exit must be disabled a
 at(145,410);assert.equal(g.nearestObject().label,'계단으로 8층 올라가기');
 key('KeyE');transition();assert.equal(s.location,'archiveHall');
 interact(850,405);transition();assert.equal(s.location,'archive');assert.equal(s.mode,'dialogue');
+assert.equal(s.dialogue.title,'기록실 관리자');
+assert.equal(g.nearestObject(),null,'Desk must remain locked before knockdown');
 dialogue();assert.equal(s.mode,'boss');g.render();
 assert.equal(g.bossZoom(),1);
 clock+=850;
@@ -112,9 +114,11 @@ function hitAt(offset){
 }
 hitAt(90);hitAt(90);hitAt(90);
 assert.equal(s.boss.combo,3);
+assert.equal(s.boss.events.at(-1).kind,'hit');
 assert.equal(s.boss.stagger,4,'Third consecutive hit adds a combo bonus');
 key(s.boss.notes[s.boss.index]==='ArrowLeft'?'ArrowRight':'ArrowLeft');
 assert.equal(s.boss.combo,0);assert.equal(s.boss.feedback,'MISS');
+assert.equal(s.boss.events.at(-1).reason,'key');assert.equal(s.boss.events.at(-1).previousCombo,3);
 g.render();
 clock+=s.boss.nextBeat-g.bossSongMs()+146;g.update(0,clock);
 assert.equal(s.boss.combo,0,'A missed note resets the combo');
@@ -123,7 +127,19 @@ while(s.mode==='boss'&&guard-->0)hitAt(0);
 assert.equal(s.mode,'bossDown');assert(s.boss.perfect>=3);
 assert(s.boss.hit<10,'Perfect timing and combos accelerate knockdown');
 g.render();clock+=1101;g.update(0,clock);
-assert.equal(s.mode,'ending');assert(s.bossDefeated);g.render();
+assert.equal(s.mode,'explore');assert(s.bossDefeated);g.render();
+interact(480,455);assert.equal(s.mode,'truth');
+for(let page=0;page<6;page++){
+  assert.equal(s.truthPage,page);assert.equal(s.truthChars,0);
+  clock+=500;g.update(0,clock);assert(s.truthChars>0);g.render();
+  if(page===0){
+    key('Space');assert(s.truthHoldUntil>clock,'Space completes the current line');
+  }else{
+    clock+=10000;g.update(0,clock);
+  }
+  clock+=2500;g.update(0,clock);
+}
+assert.equal(s.mode,'ending');assert(s.truthRead);g.render();
 console.log('PASS: exploration, four clues, stair gating, 8F door, boss and ending');
 
 
