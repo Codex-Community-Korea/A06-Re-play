@@ -23,7 +23,7 @@
   <main class="shell">
     <div class="topline"><div class="brand">RE:PLAY // OUT OF SYNC</div><div class="sub">2D PIXEL MYSTERY / NEON PAPER PROTOTYPE 0.3</div></div>
     <div class="frame"><canvas id="game" width="960" height="540" aria-label="OUT OF SYNC playable game"></canvas></div>
-    <div class="tip"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>E</kbd> 조사/대화 · 전투 중 플레이어 머리 위 방향키에 맞춰 입력</div>
+    <div class="tip"><kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>E</kbd> 조사/대화 · 전투 중 머리 위 방향키 입력 · <kbd>P</kbd> 일시정지</div>
   </main>
   <script>
   (() => {
@@ -37,7 +37,7 @@
     const glyph = { ArrowLeft:'←', ArrowUp:'↑', ArrowDown:'↓', ArrowRight:'→' };
     const C = { ink:'#080b13', panel:'#131e35', panel2:'#293a5d', cyan:'#8df1d2', pink:'#f284a7', gold:'#e4bd8a', paper:'#d9c29e', text:'#edf3ff', muted:'#8997b8', floor:'#27334e', blue:'#73a3ff', red:'#ff668c', steel:'#7180a2' };
     const state = {
-      mode:'title', time:0, last:0, camera:0,
+      mode:'title', resumeMode:'explore', time:0, last:0, camera:0,
       player:{x:160,y:382,hp:5,maxHp:5,facing:1}, clues:new Set(),
       enemyDefeated:false, bossDefeated:false, dialogue:null, dialogueIndex:0,
       toast:'', toastUntil:0, puzzle:{input:'',solved:false,answer:'2210'},
@@ -47,7 +47,7 @@
     };
 
     function resetGame() {
-      state.mode='explore'; state.time=0; state.last=performance.now(); state.camera=0;
+      state.mode='explore'; state.resumeMode='explore'; state.time=0; state.last=performance.now(); state.camera=0;
       state.player={x:160,y:382,hp:5,maxHp:5,facing:1}; state.clues=new Set(); state.enemyDefeated=false; state.bossDefeated=false;
       state.dialogue=null; state.dialogueIndex=0; state.toast='사무소 밖으로 나가 사건의 흔적을 찾아보자.'; state.toastUntil=performance.now()+2800;
       state.puzzle={input:'',solved:false,answer:'2210'};
@@ -91,6 +91,7 @@
     }
     window.addEventListener('keydown',e=>{
       const k=e.code; if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(k)) e.preventDefault();
+      if(k==='KeyP'&&state.mode!=='title'&&state.mode!=='ending'&&state.mode!=='gameover'){if(state.mode==='pause')setMode(state.resumeMode);else{state.resumeMode=state.mode;setMode('pause');}return;}
       if(k==='Enter'||k==='Space'){if(state.mode==='title'||state.mode==='ending'||state.mode==='gameover')resetGame();else if(state.mode==='dialogue')advanceDialogue();return;}
       if(state.mode==='explore'){if(k==='KeyE'){const o=nearestObject();if(o)o.action();else toast('조사할 만한 것이 보이지 않는다.',1000);} }
       else if(state.mode==='dialogue'&&k==='KeyE')advanceDialogue(); else if(state.mode==='puzzle')handlePuzzleKey(k); else if(state.mode==='combat')handleCombatKey(k); else if(state.mode==='boss')handleBossKey(k);
@@ -159,11 +160,13 @@
     function drawArrowChip(x,y,g,active,accent){panel(x-17,y-17,34,34,active?'#35415d':'#182139',active?accent:'#3d4a68');text(g,x,y+9,22,active?C.text:C.muted,'center');}
     function drawBeatPrompt(label,sequence,accent,progress){const px=Math.max(112,Math.min(W-112,state.player.x-state.camera));const py=state.player.y-126,width=sequence.length*42+28;panel(px-width/2,py-34,width,72,'rgba(9,14,27,.96)',C.paper);rect(px-width/2+10,py-25,3,53,accent);text(label,px,py-12,10,accent,'center');sequence.forEach((n,i)=>drawArrowChip(px+(i-(sequence.length-1)/2)*42,py+14,glyph[n],i===0,accent));rect(px-1,py+39,2,18,accent);rect(px-5,py+56,10,3,accent);if(progress)text(progress,px+width/2-10,py-12,10,C.muted,'right');if(state.fx.hitAt&&performance.now()-state.fx.hitAt<520){const a=1-(performance.now()-state.fx.hitAt)/520;ctx.globalAlpha=a;text(label==='SYNC'?'+ SYNC':'+1',px+58,py-52,17,C.cyan,'center');ctx.globalAlpha=1;}if(state.fx.missAt&&performance.now()-state.fx.missAt<520){const a=1-(performance.now()-state.fx.missAt)/520;ctx.globalAlpha=a;text('OFF BEAT',px+58,py-52,14,C.pink,'center');ctx.globalAlpha=1;}}
     function drawEnemyBar(x,y,hp,maxHp,name,accent){const xx=Math.max(72,Math.min(W-72,x));panel(xx-65,y-22,130,34,'rgba(9,14,27,.92)',accent);text(name,xx,y-7,10,accent,'center');rect(xx-48,y+1,96,6,'#2b334c');rect(xx-48,y+1,96*(hp/maxHp),6,accent);}
-    function drawCombat(){drawWorld();const c=state.combat;drawEnemyBar(1580-state.camera,316,c.enemyHp,c.enemyMax,'MEMORY ECHO',C.pink);drawBeatPrompt('COUNTER',c.pattern.slice(c.index,c.index+3),C.pink,`${c.enemyHp}/${c.enemyMax}`);panel(24,96,176,42,'rgba(11,16,29,.86)','#7d4668');text('FIELD ENCOUNTER',36,114,11,C.pink);text('머리 위 노트에 맞춰 반격',36,130,10,C.muted);if(c.flash)text(c.flash,1580-state.camera,286,13,c.flash==='HIT'?C.cyan:C.pink,'center');}
-    function drawBoss(){drawWorld();const b=state.boss;drawEnemyBar(2250-state.camera,268,Math.max(0,b.notes.length-b.index),b.notes.length,'THE DESYNC',C.cyan);drawBeatPrompt('SYNC',b.notes.slice(b.index,b.index+4),C.cyan,`${b.hit}/10`);panel(24,96,210,42,'rgba(11,16,29,.86)','#3e7390');text('BOSS RHYTHM FIELD',36,114,11,C.cyan);text('첫 방향키가 박자에 맞는 노트',36,130,10,C.muted,'left');text(`SYNC ${b.hit}/10`,W-24,104,12,C.cyan,'right');text(`MISS ${b.miss}`,W-24,124,11,C.pink,'right');if(b.flash)text(b.flash,2250-state.camera,244,13,b.flash==='SYNC'?C.cyan:C.pink,'center');}
+    function drawHitFX(){const age=performance.now()-state.fx.hitAt;if(age<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-12;const a=1-age/300;ctx.save();ctx.globalAlpha=a;rect(px+22,py-19,42,4,C.cyan);rect(px+39,py-34,4,34,C.gold);rect(px+57,py-10,20,4,C.pink);ctx.restore();}const missAge=performance.now()-state.fx.missAt;if(missAge<300){const px=Math.max(88,Math.min(W-88,state.player.x-state.camera));const py=state.player.y-18;ctx.save();ctx.globalAlpha=1-missAge/300;rect(px-42,py-18,31,4,C.pink);rect(px-28,py-32,4,31,C.red);ctx.restore();}}
+    function drawCombat(){drawWorld();const c=state.combat;drawEnemyBar(1580-state.camera,316,c.enemyHp,c.enemyMax,'MEMORY ECHO',C.pink);drawBeatPrompt('COUNTER',c.pattern.slice(c.index,c.index+3),C.pink,`${c.enemyHp}/${c.enemyMax}`);drawHitFX();panel(24,96,176,42,'rgba(11,16,29,.86)','#7d4668');text('FIELD ENCOUNTER',36,114,11,C.pink);text('머리 위 노트에 맞춰 반격',36,130,10,C.muted);if(c.flash)text(c.flash,1580-state.camera,286,13,c.flash==='HIT'?C.cyan:C.pink,'center');}
+    function drawBoss(){drawWorld();const b=state.boss;drawEnemyBar(2250-state.camera,268,Math.max(0,b.notes.length-b.index),b.notes.length,'THE DESYNC',C.cyan);drawBeatPrompt('SYNC',b.notes.slice(b.index,b.index+4),C.cyan,`${b.hit}/10`);drawHitFX();panel(24,96,210,42,'rgba(11,16,29,.86)','#3e7390');text('BOSS RHYTHM FIELD',36,114,11,C.cyan);text('첫 방향키가 박자에 맞는 노트',36,130,10,C.muted,'left');text(`SYNC ${b.hit}/10`,W-24,104,12,C.cyan,'right');text(`MISS ${b.miss}`,W-24,124,11,C.pink,'right');if(b.flash)text(b.flash,2250-state.camera,244,13,b.flash==='SYNC'?C.cyan:C.pink,'center');}
+    function drawPause(){if(state.resumeMode==='dialogue')drawDialogue();else if(state.resumeMode==='puzzle')drawPuzzle();else if(state.resumeMode==='combat')drawCombat();else if(state.resumeMode==='boss')drawBoss();else drawWorld();rect(0,0,W,H,'rgba(5,8,15,.55)');panel(300,172,360,186,'#121c30',C.paper);text('PAUSED',480,230,32,C.paper,'center');text('P를 눌러 계속하기',480,274,15,C.cyan,'center');text('시연 중 잠깐 멈출 수 있습니다.',480,315,12,C.muted,'center');}
     function drawEnd(title,subtitle,color){rect(0,0,W,H,'#0b1222');rect(74,70,812,398,'#14203a');ctx.strokeStyle=color;ctx.lineWidth=2;ctx.strokeRect(75,71,810,396);text(title,480,190,48,color,'center');wrap(subtitle,250,260,460,28,17,C.text);text('ENTER / CLICK TO REPLAY',480,408,14,C.gold,'center');}
     function drawScreenFX(){ctx.save();ctx.globalAlpha=.045;for(let y=0;y<H;y+=4)rect(0,y,W,1,'#d4e4ff');ctx.globalAlpha=.035;for(let i=0;i<80;i++){const x=(i*83+Math.floor(state.time*60))%W,y=(i*47)%H;rect(x,y,2,2,C.paper);}ctx.globalAlpha=.15;const v=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,560);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.72)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);ctx.restore();}
-    function render(){ctx.clearRect(0,0,W,H);if(state.mode==='title')drawTitle();else if(state.mode==='explore')drawWorld();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='puzzle')drawPuzzle();else if(state.mode==='combat')drawCombat();else if(state.mode==='boss')drawBoss();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();}
+    function render(){ctx.clearRect(0,0,W,H);if(state.mode==='title')drawTitle();else if(state.mode==='explore')drawWorld();else if(state.mode==='dialogue')drawDialogue();else if(state.mode==='puzzle')drawPuzzle();else if(state.mode==='combat')drawCombat();else if(state.mode==='boss')drawBoss();else if(state.mode==='pause')drawPause();else if(state.mode==='ending')drawEnd('CASE CLOSED','두 개의 기억 사이에서 진실의 박자를 찾아냈다.\n낡은 사무소의 불이 다시 켜진다.',C.cyan);else drawEnd('SIGNAL LOST','체력이 모두 소진되었다.\n기록은 아직 잠긴 채다.',C.pink);drawScreenFX();}
     function loop(now){const dt=Math.min(.033,(now-state.last)/1000||0);state.last=now;update(dt,now);render();requestAnimationFrame(loop);}
     requestAnimationFrame(loop);
   })();

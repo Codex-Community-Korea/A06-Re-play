@@ -27,6 +27,7 @@
 - `E`: 오브젝트 조사 / 대화 진행
 - 일반 전투와 보스 전투: 플레이어 머리 위 방향키에 맞춰 입력
 - `2 2 1 0`: 기록실 숫자 퍼즐
+- `P`: 일시정지 / 재개
 - `Enter` 또는 클릭: 시작 / 재시작
 
 ## 제출 준비
@@ -34,3 +35,4 @@
 - [제출 체크리스트](SUBMISSION_CHECKLIST.md)
 - [AI 활용 기록](AI_USAGE_RECORD.md)
 - [아트 방향성 보드](ART_DIRECTION_BOARD.md)
+- [3분 시연 대본](DEMO_SCRIPT_3MIN.md)
