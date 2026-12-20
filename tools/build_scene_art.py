@@ -7,6 +7,8 @@ ASSETS = ROOT / "assets" / "reference-art"
 ASSETS.mkdir(parents=True, exist_ok=True)
 CITY = Path(r"C:\Users\jseoy\Downloads\아웃 오브 싱크_ 탐정들의 도시 미스터리.png")
 ADVENTURE = Path(r"C:\Users\jseoy\Downloads\아웃 오브 싱크_ 픽셀 탐정 어드벤처.png")
+HALL_REFERENCE = Path(r"C:\Users\jseoy\Downloads\비 내리는 아파트 복도 701호 앞.png")
+APARTMENT_EXTERIOR = Path(r"C:\Users\jseoy\OneDrive\문서\카카오톡 받은 파일\KakaoTalk_20261220_150259151.png")
 
 def tint_scene(image, color, strength):
     wash = Image.new("RGB", image.size, color)
@@ -25,6 +27,9 @@ for x in range(0, 960, 29):
     rain_draw.line((x, 80 + (x * 13) % 180, x - 13, 285 + (x * 7) % 150), fill=(208, 196, 231, 38), width=1)
 field = Image.alpha_composite(field, rain)
 field.convert("RGB").save(ASSETS / "field-encounter-bg.png", quality=94)
+
+apartment_exterior = Image.open(APARTMENT_EXTERIOR).convert("RGB").resize((960, 540), Image.Resampling.LANCZOS)
+apartment_exterior.save(ASSETS / "apartment-exterior-bg.png", quality=95)
 
 city_sheet = Image.open(CITY).convert("RGB")
 archive = city_sheet.crop((0, 684, 366, 863)).resize((960, 540), Image.Resampling.LANCZOS)
@@ -66,6 +71,19 @@ rd.line((104, 30, 118, 7), fill="#bcb0c7", width=3)
 rd.ellipse((115, 4, 121, 10), fill="#d7bedc")
 rd.rectangle((33, 92, 112, 96), fill="#d7b49a")
 radio.save(ASSETS / "radio-illustration.png", optimize=True)
+
+clock = Image.new("RGBA", (144, 126), (0, 0, 0, 0))
+cd = ImageDraw.Draw(clock)
+cd.ellipse((13, 105, 131, 120), fill=(10, 9, 19, 105))
+cd.rounded_rectangle((20, 27, 124, 101), radius=10, fill="#342c3c", outline="#c3a995", width=4)
+cd.rounded_rectangle((28, 36, 116, 83), radius=6, fill="#161b29", outline="#887987", width=2)
+cd.rounded_rectangle((36, 44, 108, 75), radius=4, fill="#222536", outline="#514659", width=2)
+cd.text((42, 48), "22:10", fill="#f0c69d", stroke_width=0)
+cd.ellipse((51, 87, 64, 100), fill="#cfaa91", outline="#e4c5a8", width=2)
+cd.ellipse((80, 87, 93, 100), fill="#cfaa91", outline="#e4c5a8", width=2)
+cd.line((61, 27, 54, 16), fill="#bba5b2", width=3)
+cd.line((83, 27, 90, 16), fill="#bba5b2", width=3)
+clock.save(ASSETS / "clock-illustration.png", optimize=True)
 
 door = Image.new("RGBA", (232, 316), (0, 0, 0, 0))
 dd = ImageDraw.Draw(door)
@@ -129,35 +147,21 @@ ed.ellipse((442, 37, 520, 62), fill="#ecc58f")
 ed.ellipse((452, 45, 510, 76), fill="#f4d7a5")
 entry.save(ASSETS / "apartment-entrance-bg.png", quality=94)
 
-corridor = make_gradient((960, 540), (49, 43, 59), (93, 72, 78))
-cd = ImageDraw.Draw(corridor)
-cd.polygon([(0, 0), (960, 0), (774, 356), (186, 356)], fill="#41384f")
-cd.polygon([(186, 356), (774, 356), (960, 540), (0, 540)], fill="#5b4850")
-for i in range(10):
-    xx = i * 120
-    cd.line((480, 356, xx, 540), fill="#725760", width=2)
-for i in range(7):
-    yy = 374 + i * 27
-    cd.line((max(0, 480 - (yy - 356) * 2), yy, min(960, 480 + (yy - 356) * 2), yy), fill="#756066", width=2)
-for side, x in ((0, 32), (1, 768)):
-    for idx, y in enumerate((91, 211)):
-        dx = x if side == 0 else 0
-        if side == 0:
-            box = (dx, y, 184, y + 119)
-        else:
-            box = (776, y, 960, y + 119)
-        cd.rectangle(box, fill="#302d42", outline="#a18b9c", width=5)
-        inner = (box[0] + 14, box[1] + 13, box[2] - 14, box[3] - 12)
-        cd.rectangle(inner, fill="#494052", outline="#786978", width=3)
-        knobx = box[2] - 28 if side == 0 else box[0] + 21
-        cd.ellipse((knobx - 5, y + 61, knobx + 5, y + 71), fill="#e3be8d")
-        tagx = box[0] + 22 if side == 0 else box[2] - 55
-        cd.rounded_rectangle((tagx, y + 20, tagx + 34, y + 43), radius=3, fill="#d5c2cf", outline="#352e43", width=2)
-        cd.text((tagx + 7, y + 24), str(201 + idx + side * 2), fill="#40364a")
-cd.rectangle((454, 64, 506, 111), fill="#25273a", outline="#c2aebf", width=3)
-cd.rectangle((466, 76, 494, 99), fill="#ead4a5")
-cd.ellipse((447, 124, 513, 145), fill="#f0c891")
-corridor.save(ASSETS / "apartment-corridor-bg.png", quality=94)
+hall_source = Image.open(HALL_REFERENCE).convert("RGB")
+corridor = hall_source.copy()
+# Remove the screenshot-only hearts and pause icon by continuing the ceiling tiles.
+corridor.paste(hall_source.crop((260, 12, 500, 92)).resize((260, 92), Image.Resampling.LANCZOS), (0, 0))
+corridor.paste(hall_source.crop((1425, 12, 1550, 92)).resize((122, 80), Image.Resampling.LANCZOS), (1550, 0))
+# Replace the screenshot's static character with a clean 701 door and reflective floor.
+door_crop = hall_source.crop((1512, 207, 1672, 627)).resize((232, 420), Image.Resampling.LANCZOS)
+corridor.paste(door_crop, (746, 207))
+hd = ImageDraw.Draw(corridor)
+hd.rectangle((861, 285, 904, 316), fill="#292638")
+hd.rectangle((865, 289, 900, 312), fill="#3c3546")
+hd.text((870, 290), "701", fill="#e4d7dc")
+corridor.paste(hall_source.crop((908, 627, 1022, 711)), (790, 627))
+corridor = corridor.resize((960, 540), Image.Resampling.LANCZOS)
+corridor.save(ASSETS / "apartment-corridor-bg.png", quality=95)
 
 entry_door = Image.new("RGBA", (144, 252), (0, 0, 0, 0))
 pd = ImageDraw.Draw(entry_door)
