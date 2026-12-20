@@ -80,11 +80,28 @@
     function say(title, lines, onDone) { state.dialogue={title,lines,onDone}; state.dialogueIndex=0; setMode('dialogue'); }
     function advanceDialogue() { if (!state.dialogue) return; state.dialogueIndex++; if (state.dialogueIndex>=state.dialogue.lines.length) { const done=state.dialogue.onDone; state.dialogue=null; setMode('explore'); if(done) done(); } }
     function addClue(id,label) { if (!state.clues.has(id)) { state.clues.add(id); toast('단서 확보: '+label,2500); beep(520,.08,'triangle'); } else toast('이미 확인한 기록이다.',1100); }
-    function enterLocation(location,x=150){state.location=location;state.player.x=x;state.player.y=382;state.camera=0;setMode('explore');const names={alley:'골목으로 나왔다.',entrance:'아파트 입구에 들어섰다.',corridor:'복도 끝까지 살펴보자.',doyunRoom:'도윤의 방을 조사한다.',harinRoom:'하린의 방을 조사한다.',archive:'기록실 안쪽에서 박자가 들린다.'};toast(names[location]||'',1900);if(location==='archive'&&state.puzzle.solved&&!state.bossDefeated){setMode('boss');state.boss.nextBeat=performance.now()+1700;}}
+    function enterLocation(location,x=150){
+      if(state.location!==location) playDoorTransition();
+      state.location=location;state.player.x=x;state.player.y=382;state.camera=0;setMode('explore');
+      const names={alley:'골목으로 나왔다.',entrance:'아파트 입구에 들어섰다.',corridor:'복도 끝까지 살펴보자.',doyunRoom:'도윤의 방을 조사한다.',harinRoom:'하린의 방을 조사한다.',archive:'기록실 안쪽에서 박자가 들린다.'};
+      toast(names[location]||'',1900);
+      if(location==='archive'&&state.puzzle.solved&&!state.bossDefeated){setMode('boss');state.boss.nextBeat=performance.now()+1700;}
+    }
     function ensureAudio() { if (!state.audio && window.AudioContext) { try { state.audio=new AudioContext(); } catch (_) {} } }
     function beep(freq,duration,type='sine') { if(!state.audio) return; const o=state.audio.createOscillator(), g=state.audio.createGain(); o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(.035,state.audio.currentTime); g.gain.exponentialRampToValueAtTime(.001,state.audio.currentTime+duration); o.connect(g); g.connect(state.audio.destination); o.start(); o.stop(state.audio.currentTime+duration); }
 
     const footstepClips = {indoor:[], wet:[]};
+    let doorClip=null;
+    function playDoorTransition() {
+      if(typeof Audio === 'undefined') return;
+      if(!doorClip) {
+        doorClip=new Audio('assets/audio/doors/open-close.wav');
+        doorClip.preload='auto'; doorClip.volume=.72;
+      }
+      doorClip.pause(); doorClip.currentTime=0;
+      const attempt=doorClip.play();
+      if(attempt && attempt.catch) attempt.catch(()=>{});
+    }
     let stepDistance=0, stepMoving=false, stepIndex=0;
     function playFootstep(surface) {
       if(typeof Audio === 'undefined') return;
